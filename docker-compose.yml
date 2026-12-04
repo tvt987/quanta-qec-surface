@@ -1,0 +1,29 @@
+services:
+  qec-decoder-api:
+    build:
+      context: ./services/qec-decoder-python
+      dockerfile: Dockerfile
+    container_name: quanta-qec-decoder-api
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  quanta-qec-web:
+    image: node:22-alpine
+    container_name: quanta-qec-web
+    working_dir: /workspace
+    volumes:
+      - ./web/quanta-qec-lab:/workspace
+    ports:
+      - "5173:5173"
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"
+    depends_on:
+      qec-decoder-api:
+        condition: service_healthy

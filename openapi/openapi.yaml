@@ -1,0 +1,370 @@
+openapi: 3.1.0
+info:
+  title: Quanta QEC Surface Decoder & Cryostat Twin API
+  version: 3.0.0
+  description: >-
+    Fault-Tolerant Rotated Planar Surface Code [[d^2, 1, d]] Error Correction Engine,
+    Deterministic Manhattan MWPM Syndrome Decoder, Google Willow Error Suppression
+    Factor (Lambda) Analytics, 15mK Dilution Refrigerator Thermal Budget & Google Stim
+    Circuit Exporter.
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:8000
+    description: Local FastAPI QEC Decoder Service
+paths:
+  /health:
+    get:
+      summary: Service health and decoder capabilities
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - service
+                  - version
+                  - supported_distances
+                  - threshold_p
+                  - decoder
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  service:
+                    type: string
+                  version:
+                    type: string
+                  supported_distances:
+                    type: array
+                    items:
+                      type: integer
+                  threshold_p:
+                    type: number
+                  decoder:
+                    type: string
+  /api/v1/qec/decode-lattice:
+    post:
+      summary: Decode a rotated planar surface code lattice via deterministic Manhattan MWPM
+      operationId: decodeLattice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecodeLatticeRequest"
+      responses:
+        "200":
+          description: Lattice geometry, syndromes, MWPM recovery chains, and logical verdict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecodeLatticeResponse"
+        "422":
+          description: Validation error
+  /api/v1/qec/threshold-curve:
+    post:
+      summary: Compute Log-Log surface code threshold curves and Willow Lambda suppression metrics
+      operationId: computeThresholdCurve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThresholdCurveRequest"
+      responses:
+        "200":
+          description: Threshold scaling series and fault-tolerant distance recommendations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThresholdCurveResponse"
+        "422":
+          description: Validation error
+  /api/v1/cryo/thermal-budget:
+    post:
+      summary: Compute 4K -> 800mK -> 15mK dilution refrigerator heat load and scaling curve
+      operationId: computeCryoThermalBudget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CryoBudgetRequest"
+      responses:
+        "200":
+          description: Multi-stage cryogenic thermal budget and 100 -> 10,000 qubit scaling sweep
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CryoBudgetResponse"
+        "422":
+          description: Validation error
+  /api/v1/qec/export-stim:
+    post:
+      summary: Export a Google Stim rotated planar surface code memory circuit
+      operationId: exportStimCircuit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExportStimRequest"
+      responses:
+        "200":
+          description: Valid Google Stim circuit payload and resource metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExportStimResponse"
+        "422":
+          description: Validation error
+components:
+  schemas:
+    DecodeLatticeRequest:
+      type: object
+      properties:
+        distance:
+          type: integer
+          enum: [3, 5, 7, 9, 11]
+          default: 5
+        physical_error_rate:
+          type: number
+          minimum: 0.0
+          maximum: 0.5
+          default: 0.004
+        seed:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
+          default: 42
+        injected_x_errors:
+          type:
+            - array
+            - "null"
+          items:
+            type: integer
+        injected_z_errors:
+          type:
+            - array
+            - "null"
+          items:
+            type: integer
+    DecodeLatticeResponse:
+      type: object
+      required:
+        - distance
+        - physical_error_rate
+        - threshold_p
+        - counts
+        - matching_chains
+        - logical_x_error
+        - logical_z_error
+        - logical_success
+        - lambda_factor
+        - audit_hash
+      properties:
+        distance:
+          type: integer
+        physical_error_rate:
+          type: number
+        threshold_p:
+          type: number
+        seed:
+          type: integer
+        injection_mode:
+          type: string
+          enum: [seeded, manual]
+        counts:
+          type: object
+        data_qubits:
+          type: array
+          items:
+            type: object
+        stabilizers:
+          type: array
+          items:
+            type: object
+        matching_chains:
+          type: array
+          items:
+            type: object
+        logical_x_error:
+          type: boolean
+        logical_z_error:
+          type: boolean
+        logical_success:
+          type: boolean
+        lambda_factor:
+          type: number
+        analytic_logical_error_rate:
+          type: number
+        decoder_latency_us:
+          type: number
+        audit_hash:
+          type: string
+    ThresholdCurveRequest:
+      type: object
+      properties:
+        distances:
+          type: array
+          items:
+            type: integer
+            enum: [3, 5, 7, 9, 11]
+          default: [3, 5, 7, 9, 11]
+        p_min:
+          type: number
+          default: 0.0005
+        p_max:
+          type: number
+          default: 0.02
+        points:
+          type: integer
+          minimum: 5
+          maximum: 200
+          default: 24
+        focus_p:
+          type: number
+          default: 0.004
+    ThresholdCurveResponse:
+      type: object
+      required:
+        - threshold_p
+        - focus_p
+        - lambda_factor
+        - regime
+        - series
+        - target_recommendations
+      properties:
+        threshold_p:
+          type: number
+        prefactor_c:
+          type: number
+        focus_p:
+          type: number
+        lambda_factor:
+          type: number
+        regime:
+          type: string
+          enum: [BELOW_THRESHOLD, AT_THRESHOLD, ABOVE_THRESHOLD]
+        willow_reference_lambda:
+          type: number
+        series:
+          type: array
+          items:
+            type: object
+        target_recommendations:
+          type: array
+          items:
+            type: object
+    CryoBudgetRequest:
+      type: object
+      properties:
+        physical_qubits:
+          type: integer
+          minimum: 100
+          maximum: 10000
+          default: 1000
+        code_distance:
+          type: integer
+          enum: [3, 5, 7, 9, 11]
+          default: 5
+        readout_mux:
+          type: integer
+          enum: [4, 8, 16]
+          default: 8
+        cryo_architecture:
+          type: string
+          enum: [standard_coax, cryo_cmos_mux, photonic_link]
+          default: standard_coax
+    CryoBudgetResponse:
+      type: object
+      required:
+        - physical_qubits
+        - equilibrium_mxc_temp_mk
+        - cryostat_modules_required
+        - stages
+        - scaling_curve
+      properties:
+        physical_qubits:
+          type: integer
+        code_distance:
+          type: integer
+        qubits_per_logical:
+          type: integer
+        logical_qubit_capacity:
+          type: integer
+        readout_mux:
+          type: integer
+        cryo_architecture:
+          type: string
+        bottleneck_stage:
+          type: string
+        equilibrium_mxc_temp_mk:
+          type: number
+        thermal_photon_occupation:
+          type: number
+        cryostat_modules_required:
+          type: integer
+        max_single_cryostat_qubits:
+          type: integer
+        mxc_capacity_uw:
+          type: number
+        stages:
+          type: array
+          items:
+            type: object
+        scaling_curve:
+          type: array
+          items:
+            type: object
+    ExportStimRequest:
+      type: object
+      properties:
+        distance:
+          type: integer
+          enum: [3, 5, 7, 9, 11]
+          default: 5
+        rounds:
+          type: integer
+          minimum: 1
+          maximum: 25
+          default: 3
+        physical_error_rate:
+          type: number
+          minimum: 0.0
+          maximum: 0.25
+          default: 0.004
+        basis:
+          type: string
+          enum: [Z, X]
+          default: Z
+    ExportStimResponse:
+      type: object
+      required:
+        - distance
+        - rounds
+        - basis
+        - metrics
+        - stim_circuit
+      properties:
+        distance:
+          type: integer
+        rounds:
+          type: integer
+        basis:
+          type: string
+        physical_error_rate:
+          type: number
+        lambda_factor:
+          type: number
+        analytic_logical_error_rate:
+          type: number
+        metrics:
+          type: object
+        stim_circuit:
+          type: string

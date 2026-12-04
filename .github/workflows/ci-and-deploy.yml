@@ -1,0 +1,110 @@
+name: Quanta QEC Surface CI & GitHub Pages Deploy
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-quanta-qec-surface"
+  cancel-in-progress: false
+
+jobs:
+  backend-test:
+    name: Backend Python 3.12 FastAPI & Contract Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: services/qec-decoder-python/requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install -r services/qec-decoder-python/requirements.txt
+
+      - name: Validate OpenAPI 3.1.0 & docker-compose YAML
+        run: |
+          python -c "
+          import yaml
+          spec = yaml.safe_load(open('openapi/openapi.yaml', encoding='utf-8'))
+          assert spec['openapi'] == '3.1.0', spec.get('openapi')
+          assert spec['info']['version'] == '3.0.0'
+          assert len(spec['paths']) == 5
+          compose = yaml.safe_load(open('docker-compose.yml', encoding='utf-8'))
+          assert 'qec-decoder-api' in compose['services']
+          print('OpenAPI 3.1.0 & docker-compose.yml validated successfully')
+          "
+
+      - name: Run pytest suite
+        working-directory: services/qec-decoder-python
+        env:
+          PYTHONPATH: "."
+        run: pytest -v
+
+  frontend-build-and-test:
+    name: Frontend React 18 + Three.js Vitest, SAST & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: web/quanta-qec-lab/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: web/quanta-qec-lab
+        run: npm ci
+
+      - name: SAST security hygiene check
+        run: |
+          if grep -rnE "innerHTML|dangerouslySetInnerHTML|\beval\(" web/quanta-qec-lab/src; then
+            echo "SAST violation detected!"
+            exit 1
+          fi
+          grep -q "Content-Security-Policy" web/quanta-qec-lab/index.html
+          if grep -q "unsafe-eval" web/quanta-qec-lab/index.html; then
+            echo "unsafe-eval prohibited in CSP!"
+            exit 1
+          fi
+          echo "SAST & Strict CSP checks passed"
+
+      - name: Run Vitest suite
+        working-directory: web/quanta-qec-lab
+        run: npm test
+
+      - name: Build production Vite bundle
+        working-directory: web/quanta-qec-lab
+        run: npm run build
+
+      - name: Upload GitHub Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/quanta-qec-lab/dist
+
+  deploy-pages:
+    name: Deploy Quanta QEC Lab to GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [backend-test, frontend-build-and-test]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
