@@ -162,14 +162,14 @@ const SurfaceCode3DCanvas: React.FC<Props> = ({
 
   // Compute ideal camera spherical coordinates for each preset
   const presetForMode = (mode: CameraMode, d: number) => {
-    const scaleRadius = Math.max(8.2, d * 1.65);
+    const scaleRadius = Math.max(8.6, d * 1.72);
     if (mode === "top") {
-      return { theta: 0.001, phi: 0.08, radius: scaleRadius * 1.05, targetY: 0.0 };
+      return { theta: 0.001, phi: 0.08, radius: scaleRadius * 1.12, targetY: 0.0 };
     }
     if (mode === "cryo") {
-      return { theta: 0.68, phi: 1.12, radius: scaleRadius * 1.55, targetY: -1.65 };
+      return { theta: 0.68, phi: 1.08, radius: scaleRadius * 1.88, targetY: -1.95 };
     }
-    return { theta: 0.65, phi: 0.86, radius: scaleRadius * 1.06, targetY: 0.1 };
+    return { theta: 0.64, phi: 0.84, radius: scaleRadius * 1.16, targetY: -0.15 };
   };
 
   // Initialize Three.js WebGL context once

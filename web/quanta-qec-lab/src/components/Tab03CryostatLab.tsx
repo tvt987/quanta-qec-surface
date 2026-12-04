@@ -54,12 +54,12 @@ const Tab03CryostatLab: React.FC<Props> = ({
   };
 
   // SVG Scaling Chart (100 -> 10,000 physical qubits vs 15mK MXC heat load in uW)
-  const W = 820;
-  const H = 290;
-  const padL = 66;
-  const padR = 26;
-  const padT = 22;
-  const padB = 46;
+  const W = 1220;
+  const H = 220;
+  const padL = 68;
+  const padR = 28;
+  const padT = 18;
+  const padB = 42;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
