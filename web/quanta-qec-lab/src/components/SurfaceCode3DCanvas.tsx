@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { DecodeLatticeResult } from "../engine/qecEngine";
+import { formatFpsTelemetry } from "../engine/wave9Runtime";
 import type { Dictionary } from "../i18n/translations";
 
 export type CameraMode = "iso" | "top" | "cryo";
@@ -13,6 +14,9 @@ interface Props {
   clickErrorType: "X" | "Z";
   onClickErrorTypeChange: (t: "X" | "Z") => void;
   onToggleQubit: (qubitId: number) => void;
+  motionPaused: boolean;
+  onToggleMotionPaused: () => void;
+  cameraResetToken: number;
   dict: Dictionary["tab01"];
 }
 
@@ -133,9 +137,13 @@ const SurfaceCode3DCanvas: React.FC<Props> = ({
   clickErrorType,
   onClickErrorTypeChange,
   onToggleQubit,
+  motionPaused,
+  onToggleMotionPaused,
+  cameraResetToken,
   dict,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const fpsPillRef = useRef<HTMLSpanElement | null>(null);
   const [webglSupported, setWebglSupported] = useState(true);
   const [hoveredQubit, setHoveredQubit] = useState<{ id: number; row: number; col: number } | null>(
     null
@@ -146,6 +154,9 @@ const SurfaceCode3DCanvas: React.FC<Props> = ({
 
   const cameraModeRef = useRef<CameraMode>(cameraMode);
   cameraModeRef.current = cameraMode;
+
+  const motionPausedRef = useRef<boolean>(motionPaused);
+  motionPausedRef.current = motionPaused;
 
   const stateRef = useRef<{
     scene: THREE.Scene;
@@ -423,26 +434,59 @@ const SurfaceCode3DCanvas: React.FC<Props> = ({
       if (!container || !stateRef.current) return;
       const w = container.clientWidth || 720;
       const h = Math.max(container.clientHeight || 490, 1);
+      stateRef.current.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       stateRef.current.camera.aspect = w / h;
       stateRef.current.camera.updateProjectionMatrix();
       stateRef.current.renderer.setSize(w, h);
     });
     resizeObserver.observe(container);
 
-    let rafId = 0;
-    const clock = new THREE.Clock();
+    const reducedMotionQuery =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    let prefersReducedMotion = reducedMotionQuery?.matches ?? false;
+    const onReducedMotionChange = (ev: MediaQueryListEvent) => {
+      prefersReducedMotion = ev.matches;
+    };
+    reducedMotionQuery?.addEventListener("change", onReducedMotionChange);
 
-    const animate = () => {
+    let isPageHidden = typeof document !== "undefined" ? document.hidden : false;
+    let isInViewport = true;
+    let rafId = 0;
+    let lastFrameTime = performance.now();
+    let simElapsed = 0;
+    let fpsWindowStart = lastFrameTime;
+    let fpsFrames = 0;
+    let fpsFrameMsSum = 0;
+
+    const shouldRunLoop = () => !isPageHidden && isInViewport;
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const animate = (now: number) => {
+      if (!shouldRunLoop()) {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
       const st = stateRef.current;
       if (!st) return;
 
-      const t = clock.getElapsedTime();
-      const lerp = 0.09;
-      st.orbit.theta += (st.targetOrbit.theta - st.orbit.theta) * lerp;
-      st.orbit.phi += (st.targetOrbit.phi - st.orbit.phi) * lerp;
-      st.orbit.radius += (st.targetOrbit.radius - st.orbit.radius) * lerp;
-      st.orbit.targetY += (st.targetOrbit.targetY - st.orbit.targetY) * lerp;
+      const rawMs = Math.max(0, now - lastFrameTime);
+      const dt = Math.min(Math.max(0, (now - lastFrameTime) / 1000), 0.05);
+      lastFrameTime = now;
+
+      const camLerp = prefersReducedMotion ? 1 : 1 - Math.exp(-6.0 * dt);
+      st.orbit.theta += (st.targetOrbit.theta - st.orbit.theta) * camLerp;
+      st.orbit.phi += (st.targetOrbit.phi - st.orbit.phi) * camLerp;
+      st.orbit.radius += (st.targetOrbit.radius - st.orbit.radius) * camLerp;
+      st.orbit.targetY += (st.targetOrbit.targetY - st.orbit.targetY) * camLerp;
 
       const sinPhi = Math.sin(st.orbit.phi);
       st.camera.position.set(
@@ -452,36 +496,125 @@ const SurfaceCode3DCanvas: React.FC<Props> = ({
       );
       st.camera.lookAt(0, st.orbit.targetY, 0);
 
+      if (!motionPausedRef.current && !prefersReducedMotion) {
+        simElapsed += dt;
+      }
+
       // Gentle cryogenic pulse on syndrome defect beacons & matching arcs
       for (let i = 0; i < st.defectMeshes.length; i++) {
         const mesh = st.defectMeshes[i];
-        const pulse = 1 + 0.14 * Math.sin(t * 4.2 + i);
-        mesh.scale.set(pulse, 1 + 0.08 * Math.sin(t * 3.5 + i), pulse);
+        if (prefersReducedMotion) {
+          mesh.scale.set(1, 1, 1);
+        } else {
+          const pulse = 1 + 0.14 * Math.sin(simElapsed * 4.2 + i);
+          mesh.scale.set(pulse, 1 + 0.08 * Math.sin(simElapsed * 3.5 + i), pulse);
+        }
       }
 
       for (let i = 0; i < st.chainMeshes.length; i++) {
         const mat = st.chainMeshes[i].material as THREE.MeshStandardMaterial;
-        mat.emissiveIntensity = 0.85 + 0.35 * Math.sin(t * 3.8 + i * 0.9);
+        mat.emissiveIntensity = prefersReducedMotion
+          ? 0.95
+          : 0.85 + 0.35 * Math.sin(simElapsed * 3.8 + i * 0.9);
       }
 
       st.renderer.render(st.scene, st.camera);
+
+      // Throttled 500ms Live FPS / Frame-Time telemetry pill (zero 60Hz React re-renders)
+      fpsFrames += 1;
+      fpsFrameMsSum += rawMs;
+      const elapsedWindow = now - fpsWindowStart;
+      if (elapsedWindow >= 500 && fpsPillRef.current) {
+        const fps = (fpsFrames * 1000) / Math.max(elapsedWindow, 1);
+        const avgMs = fpsFrameMsSum / Math.max(fpsFrames, 1);
+        const mode = prefersReducedMotion ? "reduced" : motionPausedRef.current ? "paused" : "live";
+        fpsPillRef.current.textContent = formatFpsTelemetry(fps, avgMs, mode);
+        fpsWindowStart = now;
+        fpsFrames = 0;
+        fpsFrameMsSum = 0;
+      }
     };
-    animate();
+
+    const startLoop = () => {
+      if (rafId !== 0 || !shouldRunLoop()) return;
+      lastFrameTime = performance.now();
+      fpsWindowStart = lastFrameTime;
+      fpsFrames = 0;
+      fpsFrameMsSum = 0;
+      rafId = requestAnimationFrame(animate);
+    };
+
+    const handleVisibilityChange = () => {
+      isPageHidden = document.hidden;
+      if (isPageHidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              isInViewport = entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.05);
+              if (isInViewport) {
+                startLoop();
+              } else {
+                stopLoop();
+              }
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    intersectionObserver?.observe(container);
+
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      intersectionObserver?.disconnect();
+      reducedMotionQuery?.removeEventListener("change", onReducedMotionChange);
       resizeObserver.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("wheel", onWheel);
+      const disposedGeos = new Set<THREE.BufferGeometry>();
+      const disposedMats = new Set<THREE.Material>();
+      scene.traverse((obj) => {
+        if (
+          obj instanceof THREE.Mesh ||
+          obj instanceof THREE.Line ||
+          obj instanceof THREE.Points
+        ) {
+          if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+            disposedGeos.add(obj.geometry);
+            obj.geometry.dispose();
+          }
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (!mat || disposedMats.has(mat)) continue;
+            disposedMats.add(mat);
+            for (const val of Object.values(mat)) {
+              if (val instanceof THREE.Texture) {
+                val.dispose();
+              }
+            }
+            mat.dispose();
+          }
+        }
+      });
+      renderer.renderLists?.dispose();
       renderer.dispose();
       container.replaceChildren();
       stateRef.current = null;
     };
   }, []);
 
-  // Update camera preset when cameraMode or distance changes
+  // Update camera preset when cameraMode, distance, or reset token changes
   useEffect(() => {
     const st = stateRef.current;
     if (!st) return;
@@ -490,7 +623,7 @@ const SurfaceCode3DCanvas: React.FC<Props> = ({
     st.targetOrbit.phi = preset.phi;
     st.targetOrbit.radius = preset.radius;
     st.targetOrbit.targetY = preset.targetY;
-  }, [cameraMode, result.distance]);
+  }, [cameraMode, result.distance, cameraResetToken]);
 
   // Rebuild 3D Surface Code Lattice geometry on state change
   useEffect(() => {
@@ -747,9 +880,22 @@ const SurfaceCode3DCanvas: React.FC<Props> = ({
           >
             {dict.clickModeZ}
           </button>
+          <button
+            type="button"
+            className={`cam-btn ${motionPaused ? "active" : ""}`}
+            onClick={onToggleMotionPaused}
+            title="Space"
+          >
+            {motionPaused ? dict.motionResume : dict.motionPause}
+          </button>
           <span className="pill pill-cyan">
             {webglSupported ? dict.rendererWebgl : dict.rendererSvg}
           </span>
+          {webglSupported && (
+            <span ref={fpsPillRef} className="pill pill-fps" aria-label="Live Frame Rate">
+              60 FPS | 16.7ms
+            </span>
+          )}
         </div>
       </div>
 

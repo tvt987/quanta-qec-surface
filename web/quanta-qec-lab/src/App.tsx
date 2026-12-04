@@ -1,10 +1,11 @@
-import React, { Suspense, lazy, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   decodeSurfaceCode,
   findNextNoisySeed,
   type CodeDistance,
 } from "./engine/qecEngine";
 import { computeCryoThermalBudget, type CryoArchitecture } from "./engine/cryoEngine";
+import { resolveStudioShortcut } from "./engine/wave9Runtime";
 import { TRANSLATIONS, type Lang } from "./i18n/translations";
 import type { CameraMode } from "./components/SurfaceCode3DCanvas";
 
@@ -27,6 +28,9 @@ const App: React.FC = () => {
   const [decoderActive, setDecoderActive] = useState<boolean>(true);
   const [cameraMode, setCameraMode] = useState<CameraMode>("iso");
   const [clickErrorType, setClickErrorType] = useState<"X" | "Z">("X");
+  const [motionPaused, setMotionPaused] = useState<boolean>(false);
+  const [cameraResetToken, setCameraResetToken] = useState<number>(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
 
   // Cryostat State
   const [physicalQubits, setPhysicalQubits] = useState<number>(1000);
@@ -34,6 +38,31 @@ const App: React.FC = () => {
   const [cryoArchitecture, setCryoArchitecture] = useState<CryoArchitecture>("standard_coax");
 
   const dict = TRANSLATIONS[lang];
+
+  useEffect(() => {
+    const tabList: readonly TabId[] = ["tab01", "tab02", "tab03", "tab04"];
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = resolveStudioShortcut(e);
+      if (!action) return;
+      if (action.type === "tab") {
+        setActiveTab(tabList[action.index]);
+      } else if (action.type === "togglePause") {
+        e.preventDefault();
+        setMotionPaused((prev) => !prev);
+      } else if (action.type === "resetCamera") {
+        setCameraMode("iso");
+        setCameraResetToken((prev) => prev + 1);
+      } else if (action.type === "toggleLang") {
+        setLang((prev) => (prev === "en" ? "vi" : "en"));
+      } else if (action.type === "toggleHelp") {
+        setShortcutsOpen((prev) => !prev);
+      } else if (action.type === "closeHelp") {
+        setShortcutsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const decodeResult = useMemo(() => {
     if (manualErrors !== null) {
@@ -169,6 +198,17 @@ const App: React.FC = () => {
               </div>
             </div>
 
+            <button
+              type="button"
+              className={`shortcut-trigger ${shortcutsOpen ? "active" : ""}`}
+              onClick={() => setShortcutsOpen((prev) => !prev)}
+              aria-expanded={shortcutsOpen}
+              aria-label={dict.shortcuts.title}
+              title="?"
+            >
+              {dict.shortcuts.triggerLabel}
+            </button>
+
             <div className="lang-toggle" role="group" aria-label="Language Switcher">
               <button
                 type="button"
@@ -224,6 +264,9 @@ const App: React.FC = () => {
               onInjectNoise={handleInjectNoise}
               onRunDecoder={() => setDecoderActive(true)}
               onClearLattice={handleClearLattice}
+              motionPaused={motionPaused}
+              onToggleMotionPaused={() => setMotionPaused((prev) => !prev)}
+              cameraResetToken={cameraResetToken}
               dict={dict.tab01}
               loadingLabel={dict.loadingModule}
             />
@@ -271,6 +314,43 @@ const App: React.FC = () => {
           <span>{dict.footerRight}</span>
         </div>
       </footer>
+
+      {shortcutsOpen && (
+        <aside className="shortcut-popover" role="dialog" aria-label={dict.shortcuts.title}>
+          <div className="shortcut-popover-head">
+            <span className="shortcut-popover-title">{dict.shortcuts.title}</span>
+            <button
+              type="button"
+              className="shortcut-close-btn"
+              onClick={() => setShortcutsOpen(false)}
+            >
+              {dict.shortcuts.closeLabel}
+            </button>
+          </div>
+          <div className="shortcut-list">
+            <div className="shortcut-row">
+              <span>{dict.shortcuts.tabsDesc}</span>
+              <kbd className="kbd-chip">1-4</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{dict.shortcuts.spaceDesc}</span>
+              <kbd className="kbd-chip">Space</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{dict.shortcuts.resetDesc}</span>
+              <kbd className="kbd-chip">R</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{dict.shortcuts.langDesc}</span>
+              <kbd className="kbd-chip">L</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{dict.shortcuts.helpDesc}</span>
+              <kbd className="kbd-chip">?</kbd>
+            </div>
+          </div>
+        </aside>
+      )}
     </>
   );
 };

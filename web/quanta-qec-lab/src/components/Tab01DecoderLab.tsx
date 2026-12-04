@@ -22,6 +22,9 @@ interface Props {
   onInjectNoise: () => void;
   onRunDecoder: () => void;
   onClearLattice: () => void;
+  motionPaused: boolean;
+  onToggleMotionPaused: () => void;
+  cameraResetToken: number;
   dict: Dictionary["tab01"];
   loadingLabel: string;
 }
@@ -43,6 +46,9 @@ const Tab01DecoderLab: React.FC<Props> = ({
   onInjectNoise,
   onRunDecoder,
   onClearLattice,
+  motionPaused,
+  onToggleMotionPaused,
+  cameraResetToken,
   dict,
   loadingLabel,
 }) => {
@@ -83,6 +89,9 @@ const Tab01DecoderLab: React.FC<Props> = ({
             clickErrorType={clickErrorType}
             onClickErrorTypeChange={onClickErrorTypeChange}
             onToggleQubit={onToggleQubit}
+            motionPaused={motionPaused}
+            onToggleMotionPaused={onToggleMotionPaused}
+            cameraResetToken={cameraResetToken}
             dict={dict}
           />
         </Suspense>

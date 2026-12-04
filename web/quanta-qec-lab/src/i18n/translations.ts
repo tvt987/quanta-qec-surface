@@ -55,6 +55,19 @@ export interface Dictionary {
     legendChain: string;
     rendererWebgl: string;
     rendererSvg: string;
+    motionPause: string;
+    motionResume: string;
+    resetCam: string;
+  };
+  shortcuts: {
+    triggerLabel: string;
+    title: string;
+    closeLabel: string;
+    tabsDesc: string;
+    spaceDesc: string;
+    resetDesc: string;
+    langDesc: string;
+    helpDesc: string;
   };
   tab02: {
     title: string;
@@ -184,6 +197,19 @@ export const TRANSLATIONS: Record<Lang, Dictionary> = {
       legendChain: "MWPM Recovery",
       rendererWebgl: "WEBGL 3D LIVE",
       rendererSvg: "INTERACTIVE SVG FALLBACK",
+      motionPause: "PAUSE",
+      motionResume: "PLAY",
+      resetCam: "RESET CAM",
+    },
+    shortcuts: {
+      triggerLabel: "KEYS ?",
+      title: "STUDIO KEYBOARD SHORTCUTS",
+      closeLabel: "ESC",
+      tabsDesc: "Switch workbench tabs",
+      spaceDesc: "Play / Pause 3D lattice pulse",
+      resetDesc: "Smooth reset 3D camera",
+      langDesc: "Toggle EN / VI language",
+      helpDesc: "Toggle shortcut legend",
     },
     tab02: {
       title: "ERROR THRESHOLD & WILLOW LAMBDA SUPPRESSION",
@@ -311,6 +337,19 @@ export const TRANSLATIONS: Record<Lang, Dictionary> = {
       legendChain: "Chuỗi Sửa MWPM",
       rendererWebgl: "WEBGL 3D TRỰC TIẾP",
       rendererSvg: "SVG TƯƠNG TÁC DỰ PHÒNG",
+      motionPause: "TẠM DỪNG",
+      motionResume: "CHẠY",
+      resetCam: "ĐẶT LẠI CAM",
+    },
+    shortcuts: {
+      triggerLabel: "PHÍM ?",
+      title: "PHÍM TẮT ĐIỀU KHIỂN STUDIO",
+      closeLabel: "ESC",
+      tabsDesc: "Chuyển đổi 4 thẻ làm việc",
+      spaceDesc: "Chạy / Tạm dừng nhịp 3D",
+      resetDesc: "Đặt lại góc nhìn 3D mượt",
+      langDesc: "Đổi ngôn ngữ EN / VI",
+      helpDesc: "Bật / Tắt bảng phím tắt",
     },
     tab02: {
       title: "NGƯỠNG LỖI & HỆ SỐ NÉN LỖI WILLOW LAMBDA",
