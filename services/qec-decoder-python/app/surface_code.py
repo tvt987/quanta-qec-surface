@@ -695,6 +695,9 @@ def decode_surface_code(
 
     lambda_factor = round(compute_lambda_factor(physical_error_rate), 4)
     analytic_p_l = analytic_logical_error_rate(physical_error_rate, distance)
+    total_mwpm_weight = int(
+        sum(int(c["weight"]) for c in x_chains) + sum(int(c["weight"]) for c in z_chains)
+    )
 
     elapsed_us = round((time.perf_counter() - t0) * 1_000_000.0, 2)
 
@@ -732,6 +735,7 @@ def decode_surface_code(
             "syndrome_defect_count": len(z_syndromes) + len(x_syndromes),
             "residual_defect_count": len(residual_z_syndromes) + len(residual_x_syndromes),
             "matching_chain_count": len(x_chains) + len(z_chains),
+            "total_mwpm_weight": total_mwpm_weight,
         },
         "data_qubits": [
             {
@@ -871,4 +875,148 @@ def compute_threshold_curve(
         "willow_reference_lambda": 2.14,
         "series": series,
         "target_recommendations": target_recommendations,
+    }
+
+
+def compute_transmon_decoherence_fidelity(
+    t1_us: float = 120.0,
+    t2_us: float = 95.0,
+    cycle_ns: float = 1100.0,
+    temp_mk: float = 15.0,
+    freq_ghz: float = 5.0,
+) -> Dict[str, object]:
+    """Closed-form superconducting transmon T1/T2 Lindblad cycle fidelity & thermal noise model.
+
+    Uses Nielsen (2002) single-qubit Pauli-transfer eigenvalues:
+      lambda_x = lambda_y = exp(-t / T2_eff), lambda_z = exp(-t / T1)
+      F_pro = (1 + exp(-t/T1) + 2*exp(-t/T2_eff)) / 4
+      F_avg = (2 * F_pro + 1) / 3 = (3 + exp(-t/T1) + 2*exp(-t/T2_eff)) / 6
+    """
+    if t1_us <= 0.0 or t2_us <= 0.0:
+        raise ValueError("t1_us and t2_us must be strictly positive")
+    if cycle_ns <= 0.0:
+        raise ValueError("cycle_ns must be strictly positive")
+    if temp_mk <= 0.0 or freq_ghz <= 0.0:
+        raise ValueError("temp_mk and freq_ghz must be strictly positive")
+
+    t2_eff_us = min(t2_us, 2.0 * t1_us)
+    t_us = cycle_ns / 1000.0
+
+    exp_t1 = math.exp(-t_us / t1_us)
+    exp_t2 = math.exp(-t_us / t2_eff_us)
+    gamma_phi_inv_us = max(0.0, (1.0 / t2_eff_us) - (1.0 / (2.0 * t1_us)))
+    t_phi_us = (1.0 / gamma_phi_inv_us) if gamma_phi_inv_us > 1e-12 else None
+
+    process_fidelity = (1.0 + exp_t1 + 2.0 * exp_t2) / 4.0
+    average_fidelity = (2.0 * process_fidelity + 1.0) / 3.0
+    amplitude_damping_prob = 1.0 - exp_t1
+    phase_damping_prob = 0.5 * (1.0 - math.exp(-t_us * gamma_phi_inv_us))
+    cycle_decoherence_error = 1.0 - process_fidelity
+
+    hf_over_kb_mk = 47.992 * freq_ghz
+    exponent = min(700.0, hf_over_kb_mk / temp_mk)
+    thermal_photon_occupation = 1.0 / (math.exp(exponent) - 1.0)
+    thermal_excitation_error = thermal_photon_occupation / (1.0 + 2.0 * thermal_photon_occupation)
+    effective_physical_error_rate = min(0.5, cycle_decoherence_error + thermal_excitation_error)
+
+    return {
+        "t1_us": t1_us,
+        "t2_us": t2_us,
+        "t2_effective_us": t2_eff_us,
+        "t_phi_us": t_phi_us,
+        "cycle_ns": cycle_ns,
+        "temp_mk": temp_mk,
+        "freq_ghz": freq_ghz,
+        "amplitude_damping_prob": amplitude_damping_prob,
+        "phase_damping_prob": phase_damping_prob,
+        "process_fidelity": process_fidelity,
+        "average_fidelity": average_fidelity,
+        "cycle_decoherence_error": cycle_decoherence_error,
+        "thermal_photon_occupation": thermal_photon_occupation,
+        "thermal_excitation_error": thermal_excitation_error,
+        "effective_physical_error_rate": effective_physical_error_rate,
+    }
+
+
+def compute_physical_logical_overhead(
+    distance: int,
+    logical_qubits: int = 1,
+) -> Dict[str, object]:
+    """Compute exact rotated surface-code [[d^2, 1, d]] physical-to-logical qubit overhead."""
+    d = validate_distance(distance)
+    if logical_qubits < 1:
+        raise ValueError("logical_qubits must be >= 1")
+    data_per_logical = d * d
+    ancilla_per_logical = d * d - 1
+    physical_per_logical = 2 * d * d - 1
+    correctable_weight_t = (d - 1) // 2
+    return {
+        "distance": d,
+        "logical_qubits": logical_qubits,
+        "data_qubits_per_logical": data_per_logical,
+        "ancilla_qubits_per_logical": ancilla_per_logical,
+        "physical_qubits_per_logical": physical_per_logical,
+        "correctable_weight_t": correctable_weight_t,
+        "code_rate": 1.0 / physical_per_logical,
+        "total_data_qubits": logical_qubits * data_per_logical,
+        "total_ancilla_qubits": logical_qubits * ancilla_per_logical,
+        "total_physical_qubits": logical_qubits * physical_per_logical,
+    }
+
+
+def run_monte_carlo_batch(
+    distance: int = 5,
+    physical_error_rate: float = 0.006,
+    base_seed: int = 1000,
+    shots: int = 32,
+) -> Dict[str, object]:
+    """Run deterministic seeded Monte-Carlo syndrome replay batch across consecutive seeds."""
+    d = validate_distance(distance)
+    if shots < 1 or shots > 500:
+        raise ValueError("shots must be between 1 and 500")
+    failures = 0
+    defect_sum = 0
+    weight_sum = 0
+    zero_residual = True
+    sample_shots: List[Dict[str, object]] = []
+
+    for offset in range(shots):
+        shot_seed = base_seed + offset
+        res = decode_surface_code(
+            distance=d,
+            physical_error_rate=physical_error_rate,
+            seed=shot_seed,
+        )
+        counts = res["counts"]  # type: ignore[assignment]
+        if not bool(res["logical_success"]):
+            failures += 1
+        if int(counts["residual_defect_count"]) != 0:  # type: ignore[index]
+            zero_residual = False
+        defect_sum += int(counts["syndrome_defect_count"])  # type: ignore[index]
+        weight_sum += int(counts["total_mwpm_weight"])  # type: ignore[index]
+        if offset < 12:
+            sample_shots.append(
+                {
+                    "seed": shot_seed,
+                    "injected_x_count": int(counts["injected_x_count"]),  # type: ignore[index]
+                    "injected_z_count": int(counts["injected_z_count"]),  # type: ignore[index]
+                    "syndrome_defects": int(counts["syndrome_defect_count"]),  # type: ignore[index]
+                    "total_mwpm_weight": int(counts["total_mwpm_weight"]),  # type: ignore[index]
+                    "logical_success": bool(res["logical_success"]),
+                }
+            )
+
+    return {
+        "distance": d,
+        "physical_error_rate": physical_error_rate,
+        "base_seed": base_seed,
+        "shots": shots,
+        "logical_failures": failures,
+        "logical_success_rate": round((shots - failures) / shots, 6),
+        "empirical_logical_error_rate": round(failures / shots, 6),
+        "analytic_logical_error_rate": analytic_logical_error_rate(physical_error_rate, d),
+        "mean_syndrome_defects": round(defect_sum / shots, 4),
+        "mean_matching_weight": round(weight_sum / shots, 4),
+        "zero_residual_verified": zero_residual,
+        "sample_shots": sample_shots,
     }

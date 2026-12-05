@@ -1,24 +1,27 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
+  SUPPORTED_DISTANCES,
+  computeTransmonDecoherenceFidelity,
   decodeSurfaceCode,
   findNextNoisySeed,
   type CodeDistance,
-} from "./engine/qecEngine";
-import { computeCryoThermalBudget, type CryoArchitecture } from "./engine/cryoEngine";
-import { resolveStudioShortcut } from "./engine/wave9Runtime";
-import { TRANSLATIONS, type Lang } from "./i18n/translations";
-import type { CameraMode } from "./components/SurfaceCode3DCanvas";
+} from './engine/qecEngine';
+import { computeCryoThermalBudget, type CryoArchitecture } from './engine/cryoEngine';
+import type {
+  CryoCameraMode,
+  CryoCutawayMode,
+  CryoLightingMode,
+} from './engine/cryoChandelierScene';
+import { resolveStudioShortcut } from './engine/wave9Runtime';
+import { TRANSLATIONS, type Lang } from './i18n/translations';
+import QuantumCryoStage3D, { type PauliFaultMode } from './components/QuantumCryoStage3D';
+import type { WorkbenchModuleId } from './components/DeepWorkbench';
 
-const Tab01DecoderLab = lazy(() => import("./components/Tab01DecoderLab"));
-const Tab02ThresholdLab = lazy(() => import("./components/Tab02ThresholdLab"));
-const Tab03CryostatLab = lazy(() => import("./components/Tab03CryostatLab"));
-const Tab04StimExportLab = lazy(() => import("./components/Tab04StimExportLab"));
-
-type TabId = "tab01" | "tab02" | "tab03" | "tab04";
+const DeepWorkbench = lazy(() => import('./components/DeepWorkbench'));
 
 const App: React.FC = () => {
-  const [lang, setLang] = useState<Lang>("en");
-  const [activeTab, setActiveTab] = useState<TabId>("tab01");
+  const [lang, setLang] = useState<Lang>('en');
+  const [activeModule, setActiveModule] = useState<WorkbenchModuleId>('threshold');
 
   // Surface Code State — initialized at showcase d=5, p=0.4%, seed=3366 (2 X + 1 Z errors, 5 defects, 3 MWPM chains)
   const [distance, setDistance] = useState<CodeDistance>(5);
@@ -26,42 +29,56 @@ const App: React.FC = () => {
   const [seed, setSeed] = useState<number>(3366);
   const [manualErrors, setManualErrors] = useState<{ x: number[]; z: number[] } | null>(null);
   const [decoderActive, setDecoderActive] = useState<boolean>(true);
-  const [cameraMode, setCameraMode] = useState<CameraMode>("iso");
-  const [clickErrorType, setClickErrorType] = useState<"X" | "Z">("X");
+  const [clickFaultMode, setClickFaultMode] = useState<PauliFaultMode>('X');
+
+  // 3D Cryostat Stage State (persistent single <canvas>!)
+  const [cameraMode, setCameraMode] = useState<CryoCameraMode>('hero');
+  const [lightingMode, setLightingMode] = useState<CryoLightingMode>('cryo-gold');
+  const [cutawayMode, setCutawayMode] = useState<CryoCutawayMode>('open');
   const [motionPaused, setMotionPaused] = useState<boolean>(false);
   const [cameraResetToken, setCameraResetToken] = useState<number>(0);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [workbenchMounted, setWorkbenchMounted] = useState<boolean>(false);
 
-  // Cryostat State
+  // Defer below-the-fold lazy workbench-deep chunk until after initial hero WebGL2 paint (<= 4 T=0 JS chunks)
+  useEffect(() => {
+    const timerId = window.setTimeout(() => setWorkbenchMounted(true), 180);
+    return () => window.clearTimeout(timerId);
+  }, []);
+
+  // Cryostat & Transmon Decoherence State
   const [physicalQubits, setPhysicalQubits] = useState<number>(1000);
   const [readoutMux, setReadoutMux] = useState<4 | 8 | 16>(8);
-  const [cryoArchitecture, setCryoArchitecture] = useState<CryoArchitecture>("standard_coax");
+  const [cryoArchitecture, setCryoArchitecture] = useState<CryoArchitecture>('standard_coax');
+  const [t1Us, setT1Us] = useState<number>(120);
+  const [t2Us, setT2Us] = useState<number>(95);
+  const [cycleNs, setCycleNs] = useState<number>(1100);
 
   const dict = TRANSLATIONS[lang];
 
   useEffect(() => {
-    const tabList: readonly TabId[] = ["tab01", "tab02", "tab03", "tab04"];
+    const modList: readonly WorkbenchModuleId[] = ['threshold', 'cryo', 'montecarlo', 'stim'];
     const onKeyDown = (e: KeyboardEvent) => {
       const action = resolveStudioShortcut(e);
       if (!action) return;
-      if (action.type === "tab") {
-        setActiveTab(tabList[action.index]);
-      } else if (action.type === "togglePause") {
+      if (action.type === 'tab') {
+        setActiveModule(modList[action.index]);
+      } else if (action.type === 'togglePause') {
         e.preventDefault();
         setMotionPaused((prev) => !prev);
-      } else if (action.type === "resetCamera") {
-        setCameraMode("iso");
+      } else if (action.type === 'resetCamera') {
+        setCameraMode('hero');
         setCameraResetToken((prev) => prev + 1);
-      } else if (action.type === "toggleLang") {
-        setLang((prev) => (prev === "en" ? "vi" : "en"));
-      } else if (action.type === "toggleHelp") {
+      } else if (action.type === 'toggleLang') {
+        setLang((prev) => (prev === 'en' ? 'vi' : 'en'));
+      } else if (action.type === 'toggleHelp') {
         setShortcutsOpen((prev) => !prev);
-      } else if (action.type === "closeHelp") {
+      } else if (action.type === 'closeHelp') {
         setShortcutsOpen(false);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   const decodeResult = useMemo(() => {
@@ -89,7 +106,19 @@ const App: React.FC = () => {
         readoutMux,
         cryoArchitecture,
       }),
-    [physicalQubits, distance, readoutMux, cryoArchitecture]
+    [physicalQubits, distance, readoutMux, cryoArchitecture],
+  );
+
+  const decohSummary = useMemo(
+    () =>
+      computeTransmonDecoherenceFidelity({
+        t1Us,
+        t2Us,
+        cycleNs,
+        tempMk: cryoBudget.equilibriumMxcTempMk,
+        freqGhz: 5.0,
+      }),
+    [t1Us, t2Us, cycleNs, cryoBudget.equilibriumMxcTempMk],
   );
 
   const handleDistanceChange = (nextD: CodeDistance) => {
@@ -111,14 +140,25 @@ const App: React.FC = () => {
   const handleToggleQubit = (qubitId: number) => {
     const baseX = manualErrors ? [...manualErrors.x] : [...decodeResult.injectedXErrors];
     const baseZ = manualErrors ? [...manualErrors.z] : [...decodeResult.injectedZErrors];
-    if (clickErrorType === "X") {
-      const idx = baseX.indexOf(qubitId);
-      if (idx >= 0) baseX.splice(idx, 1);
-      else baseX.push(qubitId);
+    const toggleList = (arr: number[], qid: number) => {
+      const idx = arr.indexOf(qid);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(qid);
+    };
+    if (clickFaultMode === 'X') {
+      toggleList(baseX, qubitId);
+    } else if (clickFaultMode === 'Z') {
+      toggleList(baseZ, qubitId);
     } else {
-      const idx = baseZ.indexOf(qubitId);
-      if (idx >= 0) baseZ.splice(idx, 1);
-      else baseZ.push(qubitId);
+      // Pauli Y = i X Z: toggles simultaneous X + Z fault on the clicked transmon!
+      const hasBoth = baseX.includes(qubitId) && baseZ.includes(qubitId);
+      if (hasBoth) {
+        toggleList(baseX, qubitId);
+        toggleList(baseZ, qubitId);
+      } else {
+        if (!baseX.includes(qubitId)) baseX.push(qubitId);
+        if (!baseZ.includes(qubitId)) baseZ.push(qubitId);
+      }
     }
     setManualErrors({ x: baseX, z: baseZ });
     setDecoderActive(false);
@@ -142,30 +182,56 @@ const App: React.FC = () => {
     setDecoderActive(false);
   };
 
-  const mxcLoad = cryoBudget.stages[2].heatLoadUw;
+  const handleLoadReplaySeed = (nextSeed: number, nextD: CodeDistance, nextP: number) => {
+    setDistance(nextD);
+    setPhysicalErrorRate(nextP);
+    setManualErrors(null);
+    setSeed(nextSeed);
+    setDecoderActive(true);
+    setCameraMode('macro');
+  };
+
+  const mxcStage = cryoBudget.stages[2];
+  const mxcLoad = mxcStage.heatLoadUw;
+  const thermalUtilization = mxcStage.utilizationPct / 100.0;
+  const hasErrors = decodeResult.counts.injectedXCount + decodeResult.counts.injectedZCount > 0;
+  const hasDefects = decodeResult.counts.syndromeDefectCount > 0;
+
+  let verdictClass = 'verdict-clean';
+  let verdictText = dict.rail.verdictClean;
+  if (hasDefects && !decoderActive) {
+    verdictClass = 'verdict-awaiting';
+    verdictText = dict.rail.verdictAwaiting;
+  } else if (hasErrors && decoderActive) {
+    verdictClass = decodeResult.logicalSuccess ? 'verdict-success' : 'verdict-failure';
+    verdictText = decodeResult.logicalSuccess
+      ? dict.rail.verdictSuccess
+      : dict.rail.verdictFailure;
+  }
 
   return (
-    <>
-      <header className="app-header">
+    <div className="studio-shell">
+      {/* Compact Oxford Cryo-Gold Header Bar (56px, ZERO backdrop-blur!) */}
+      <header className="studio-header">
         <div className="header-inner">
           <div className="brand-group">
             <div className="brand-emblem" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                 <polygon
                   points="12,2 21,7 21,17 12,22 3,17 3,7"
-                  stroke="#06B6D4"
+                  stroke="#E5B95C"
                   strokeWidth="1.8"
                 />
-                <circle cx="12" cy="12" r="3" fill="#10B981" />
-                <circle cx="7" cy="9.5" r="1.7" fill="#6366F1" />
-                <circle cx="17" cy="14.5" r="1.7" fill="#EC4899" />
+                <circle cx="12" cy="12" r="3" fill="#8B7CF6" />
+                <circle cx="7.5" cy="9.5" r="1.6" fill="#10B981" />
+                <circle cx="16.5" cy="14.5" r="1.6" fill="#F43F5E" />
               </svg>
             </div>
             <div className="brand-titles">
               <div className="brand-row">
                 <h1 className="brand-name">{dict.brandTitle}</h1>
-                <span className="pill pill-cyan">{dict.versionBadge}</span>
-                <span className="pill pill-emerald">{dict.cryoStatusTag}</span>
+                <span className="pill pill-gold">{dict.versionBadge}</span>
+                <span className="pill pill-violet">{dict.twinModeBadge}</span>
               </div>
               <p className="brand-subtitle">{dict.brandSubtitle}</p>
             </div>
@@ -175,36 +241,38 @@ const App: React.FC = () => {
             <div className="kpi-strip-mini">
               <div className="kpi-chip">
                 <span className="kpi-chip-label">{dict.kpiCodeLabel}</span>
-                <span className="kpi-chip-val">[[{distance * distance}, 1, {distance}]]</span>
-              </div>
-              <div className="kpi-chip">
-                <span className="kpi-chip-label">{dict.kpiThresholdLabel}</span>
-                <span className="kpi-chip-val">1.00%</span>
+                <span className="kpi-chip-val text-gold">
+                  [[{distance * distance}, 1, {distance}]]
+                </span>
               </div>
               <div className="kpi-chip">
                 <span className="kpi-chip-label">{dict.kpiLambdaLabel}</span>
-                <span className="kpi-chip-val" style={{ color: "#10B981" }}>
+                <span className="kpi-chip-val text-emerald">
                   {decodeResult.lambdaFactor.toFixed(2)}x
                 </span>
               </div>
               <div className="kpi-chip">
                 <span className="kpi-chip-label">{dict.kpiMxcLabel}</span>
                 <span
-                  className="kpi-chip-val"
-                  style={{ color: mxcLoad > 25 ? "#EC4899" : "#06B6D4" }}
+                  className={`kpi-chip-val ${mxcLoad > 25 ? 'text-magenta' : 'text-cyan'}`}
                 >
                   {mxcLoad.toFixed(1)} uW
+                </span>
+              </div>
+              <div className="kpi-chip">
+                <span className="kpi-chip-label">{dict.kpiFidelityLabel}</span>
+                <span className="kpi-chip-val text-violet">
+                  {(decohSummary.averageFidelity * 100).toFixed(2)}%
                 </span>
               </div>
             </div>
 
             <button
               type="button"
-              className={`shortcut-trigger ${shortcutsOpen ? "active" : ""}`}
+              className={`shortcut-trigger ${shortcutsOpen ? 'active' : ''}`}
               onClick={() => setShortcutsOpen((prev) => !prev)}
               aria-expanded={shortcutsOpen}
               aria-label={dict.shortcuts.title}
-              title="?"
             >
               {dict.shortcuts.triggerLabel}
             </button>
@@ -212,15 +280,15 @@ const App: React.FC = () => {
             <div className="lang-toggle" role="group" aria-label="Language Switcher">
               <button
                 type="button"
-                className={`lang-btn ${lang === "en" ? "active" : ""}`}
-                onClick={() => setLang("en")}
+                className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
+                onClick={() => setLang('en')}
               >
                 EN
               </button>
               <button
                 type="button"
-                className={`lang-btn ${lang === "vi" ? "active" : ""}`}
-                onClick={() => setLang("vi")}
+                className={`lang-btn ${lang === 'vi' ? 'active' : ''}`}
+                onClick={() => setLang('vi')}
               >
                 VI
               </button>
@@ -229,83 +297,237 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      <main className="app-main">
-        <nav className="tab-bar" role="tablist" aria-label="QEC Workbench Navigation">
-          {(["tab01", "tab02", "tab03", "tab04"] as const).map((tid) => (
-            <button
-              key={tid}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tid}
-              className={`tab-btn ${activeTab === tid ? "active" : ""}`}
-              onClick={() => setActiveTab(tid)}
-            >
-              {dict.tabs[tid]}
-            </button>
-          ))}
-        </nav>
-
-        <Suspense fallback={<div className="skeleton-panel">{dict.loadingModule}</div>}>
-          {activeTab === "tab01" && (
-            <Tab01DecoderLab
-              distance={distance}
-              onDistanceChange={handleDistanceChange}
-              physicalErrorRate={physicalErrorRate}
-              onPhysicalErrorRateChange={handleNoiseRateChange}
-              seed={seed}
-              onStepSeed={handleStepSeed}
+      {/* Main Archetype A2 Persistent-Stage Workbench */}
+      <main className="studio-main">
+        {/* Hero Split Stage: Persistent >= 68% x 630px WebGL2 3D Canvas + Zero-Ellipsis Control Rail */}
+        <section className="hero-stage-grid" aria-label="3D Cryostat Chandelier and Surface Code Hero">
+          <div className="hero-canvas-column">
+            <QuantumCryoStage3D
               result={decodeResult}
               decoderActive={decoderActive}
               cameraMode={cameraMode}
               onCameraModeChange={setCameraMode}
-              clickErrorType={clickErrorType}
-              onClickErrorTypeChange={setClickErrorType}
+              lightingMode={lightingMode}
+              onLightingModeChange={setLightingMode}
+              cutawayMode={cutawayMode}
+              onCutawayModeChange={setCutawayMode}
+              clickFaultMode={clickFaultMode}
               onToggleQubit={handleToggleQubit}
-              onInjectNoise={handleInjectNoise}
-              onRunDecoder={() => setDecoderActive(true)}
-              onClearLattice={handleClearLattice}
+              thermalUtilization={thermalUtilization}
               motionPaused={motionPaused}
               onToggleMotionPaused={() => setMotionPaused((prev) => !prev)}
               cameraResetToken={cameraResetToken}
-              dict={dict.tab01}
-              loadingLabel={dict.loadingModule}
+              dict={dict.stage}
             />
-          )}
+          </div>
 
-          {activeTab === "tab02" && (
-            <Tab02ThresholdLab
-              focusP={physicalErrorRate}
-              onFocusPChange={setPhysicalErrorRate}
-              dict={dict.tab02}
-            />
-          )}
+          <aside className="hero-rail" aria-label={dict.rail.heading}>
+            <div className="rail-head">
+              <h2 className="rail-title">{dict.rail.heading}</h2>
+              <span className="pill pill-gold">d={distance}</span>
+            </div>
 
-          {activeTab === "tab03" && (
-            <Tab03CryostatLab
+            <div className={`verdict-banner ${verdictClass}`}>
+              <span>{verdictText}</span>
+            </div>
+
+            {/* Interactive Pauli X / Z / Y Click-Fault Gate Selector */}
+            <div className="rail-block">
+              <div className="control-label">
+                <span>{dict.rail.clickFaultLabel}</span>
+                <span className="control-val text-gold">Pauli-{clickFaultMode}</span>
+              </div>
+              <div className="segmented">
+                {(
+                  [
+                    ['X', dict.rail.faultX, 'active-magenta'],
+                    ['Z', dict.rail.faultZ, 'active-violet'],
+                    ['Y', dict.rail.faultY, 'active-gold'],
+                  ] as const
+                ).map(([mode, label, cls]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`seg-btn ${clickFaultMode === mode ? cls : ''}`}
+                    onClick={() => setClickFaultMode(mode)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Primary Fault & MWPM Actions */}
+            <div className="rail-action-row">
+              <button type="button" className="btn btn-magenta" onClick={handleInjectNoise}>
+                {dict.rail.injectNoise}
+              </button>
+              <button type="button" className="btn btn-emerald" onClick={() => setDecoderActive(true)}>
+                {dict.rail.runDecoder}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={handleClearLattice}>
+                {dict.rail.clearLattice}
+              </button>
+            </div>
+
+            {/* Distance + Noise Rate + Seed Controls */}
+            <div className="rail-block">
+              <div className="control-label">
+                <span>{dict.rail.distanceLabel}</span>
+                <span className="control-val">[[{distance * distance}, 1, {distance}]]</span>
+              </div>
+              <div className="segmented">
+                {SUPPORTED_DISTANCES.map((dVal) => (
+                  <button
+                    key={dVal}
+                    type="button"
+                    className={`seg-btn ${distance === dVal ? 'active-gold' : ''}`}
+                    onClick={() => handleDistanceChange(dVal)}
+                  >
+                    {dVal}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rail-dual-controls">
+              <div className="rail-block">
+                <div className="control-label">
+                  <span>{dict.rail.noiseRateLabel}</span>
+                  <span className="control-val">{(physicalErrorRate * 100).toFixed(2)}%</span>
+                </div>
+                <input
+                  type="range"
+                  className="range-slider"
+                  min={0.0005}
+                  max={0.02}
+                  step={0.0005}
+                  value={physicalErrorRate}
+                  onChange={(e) => handleNoiseRateChange(Number(e.target.value))}
+                  aria-label={dict.rail.noiseRateLabel}
+                />
+              </div>
+
+              <div className="rail-block">
+                <div className="control-label">
+                  <span>{dict.rail.seedLabel}</span>
+                  <span className="control-val">#{seed}</span>
+                </div>
+                <button type="button" className="seg-btn active-violet" style={{ width: '100%' }} onClick={handleStepSeed}>
+                  {dict.rail.stepSeed}
+                </button>
+              </div>
+            </div>
+
+            {/* 4 Compact Live Syndrome Metrics */}
+            <div className="metric-grid-2">
+              <div className="metric-card">
+                <div className="metric-label">{dict.rail.dataAncilla}</div>
+                <div className="metric-value text-gold">
+                  {decodeResult.counts.dataQubits} / {decodeResult.counts.totalStabilizers}
+                </div>
+              </div>
+              <div className="metric-card">
+                <div className="metric-label">{dict.rail.syndromeDefects}</div>
+                <div className={`metric-value ${hasDefects && !decoderActive ? 'text-magenta' : 'text-emerald'}`}>
+                  {decodeResult.counts.syndromeDefectCount} / {decoderActive ? decodeResult.counts.residualDefectCount : decodeResult.counts.syndromeDefectCount}
+                </div>
+              </div>
+              <div className="metric-card">
+                <div className="metric-label">{dict.rail.mwpmWeight}</div>
+                <div className="metric-value text-cyan">
+                  {decoderActive ? decodeResult.counts.totalMwpmWeight : 0} ({decodeResult.counts.matchingChainCount})
+                </div>
+              </div>
+              <div className="metric-card">
+                <div className="metric-label">{dict.rail.logicalVerdict}</div>
+                <div className={`metric-value ${decoderActive && !decodeResult.logicalSuccess ? 'text-magenta' : 'text-emerald'}`}>
+                  {decoderActive
+                    ? `${decodeResult.logicalXError ? 'X!' : 'X'} / ${decodeResult.logicalZError ? 'Z!' : 'Z'}`
+                    : 'WAIT'}
+                </div>
+              </div>
+            </div>
+
+            {/* Compact MWPM Ledger */}
+            <div className="rail-ledger">
+              <div className="control-label" style={{ marginBottom: 6 }}>
+                <span>{dict.rail.ledgerTitle}</span>
+                <span className="control-val text-emerald">
+                  {decodeResult.lambdaFactor.toFixed(2)}x
+                </span>
+              </div>
+              {!decoderActive || decodeResult.matchingChains.length === 0 ? (
+                <p className="rail-empty">{dict.rail.ledgerEmpty}</p>
+              ) : (
+                <div className="table-wrap scroll-contain rail-table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{dict.rail.colType}</th>
+                        <th>{dict.rail.colPair}</th>
+                        <th>{dict.rail.colWeight}</th>
+                        <th>{dict.rail.colQubits}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {decodeResult.matchingChains.map((c, idx) => (
+                        <tr key={`${c.sourceId}-${c.targetId}-${idx}`}>
+                          <td>
+                            <span className={`pill ${c.correctionType === 'X' ? 'pill-magenta' : 'pill-violet'}`}>
+                              {c.correctionType}
+                            </span>
+                          </td>
+                          <td>
+                            {c.sourceId}-&gt;{c.targetId.replace('BOUNDARY_', 'B:')}
+                          </td>
+                          <td className="text-gold">{c.weight}</td>
+                          <td className="text-emerald">
+                            {c.dataQubitIds.map((q) => `Q${q}`).join(',')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <p className="rail-hint">{dict.rail.wheelHint}</p>
+          </aside>
+        </section>
+
+        {/* Below-the-Fold Deep Workbench (Single Lazy Chunk: workbench-deep, deferred post-hero paint!) */}
+        {workbenchMounted ? (
+          <Suspense fallback={<div className="skeleton-panel">{dict.loadingModule}</div>}>
+            <DeepWorkbench
+              activeModule={activeModule}
+              onModuleChange={setActiveModule}
+              distance={distance}
+              onDistanceChange={handleDistanceChange}
+              physicalErrorRate={physicalErrorRate}
+              onPhysicalErrorRateChange={handleNoiseRateChange}
+              decodeResult={decodeResult}
               physicalQubits={physicalQubits}
               onPhysicalQubitsChange={setPhysicalQubits}
-              codeDistance={distance}
-              onCodeDistanceChange={setDistance}
               readoutMux={readoutMux}
               onReadoutMuxChange={setReadoutMux}
               cryoArchitecture={cryoArchitecture}
               onCryoArchitectureChange={setCryoArchitecture}
-              dict={dict.tab03}
-            />
-          )}
-
-          {activeTab === "tab04" && (
-            <Tab04StimExportLab
-              distance={distance}
-              onDistanceChange={setDistance}
-              physicalErrorRate={physicalErrorRate}
-              onPhysicalErrorRateChange={setPhysicalErrorRate}
-              decodeResult={decodeResult}
               cryoBudget={cryoBudget}
-              dict={dict.tab04}
+              t1Us={t1Us}
+              onT1UsChange={setT1Us}
+              t2Us={t2Us}
+              onT2UsChange={setT2Us}
+              cycleNs={cycleNs}
+              onCycleNsChange={setCycleNs}
+              onLoadReplaySeed={handleLoadReplaySeed}
+              dict={dict}
             />
-          )}
-        </Suspense>
+          </Suspense>
+        ) : (
+          <div className="skeleton-panel">{dict.loadingModule}</div>
+        )}
       </main>
 
       <footer className="app-footer">
@@ -351,7 +573,7 @@ const App: React.FC = () => {
           </div>
         </aside>
       )}
-    </>
+    </div>
   );
 };
 

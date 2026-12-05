@@ -80,6 +80,7 @@ export interface DecodeLatticeResult {
     syndromeDefectCount: number;
     residualDefectCount: number;
     matchingChainCount: number;
+    totalMwpmWeight: number;
   };
   dataQubits: DataQubitState[];
   stabilizers: StabilizerState[];
@@ -839,6 +840,9 @@ export function decodeSurfaceCode(params: {
 
   const zSynSet = new Set(zSyndromes);
   const xSynSet = new Set(xSyndromes);
+  const totalMwpmWeight =
+    xDec.chains.reduce((acc, c) => acc + c.weight, 0) +
+    zDec.chains.reduce((acc, c) => acc + c.weight, 0);
 
   return {
     distance: d,
@@ -857,6 +861,7 @@ export function decodeSurfaceCode(params: {
       syndromeDefectCount: zSyndromes.length + xSyndromes.length,
       residualDefectCount: residualSyn.zSyndromes.length + residualSyn.xSyndromes.length,
       matchingChainCount: xDec.chains.length + zDec.chains.length,
+      totalMwpmWeight,
     },
     dataQubits: lattice.dataQubits.map((q) => ({
       ...q,
@@ -970,5 +975,211 @@ export function computeThresholdCurve(params?: {
     willowReferenceLambda: 2.14,
     series,
     targetRecommendations,
+  };
+}
+
+export interface TransmonDecoherenceResult {
+  t1Us: number;
+  t2Us: number;
+  t2EffectiveUs: number;
+  tPhiUs: number | null;
+  cycleNs: number;
+  tempMk: number;
+  freqGhz: number;
+  amplitudeDampingProb: number;
+  phaseDampingProb: number;
+  processFidelity: number;
+  averageFidelity: number;
+  cycleDecoherenceError: number;
+  thermalPhotonOccupation: number;
+  thermalExcitationError: number;
+  effectivePhysicalErrorRate: number;
+}
+
+export function computeTransmonDecoherenceFidelity(params?: {
+  t1Us?: number;
+  t2Us?: number;
+  cycleNs?: number;
+  tempMk?: number;
+  freqGhz?: number;
+}): TransmonDecoherenceResult {
+  const t1Us = params?.t1Us ?? 120.0;
+  const t2Us = params?.t2Us ?? 95.0;
+  const cycleNs = params?.cycleNs ?? 1100.0;
+  const tempMk = params?.tempMk ?? 15.0;
+  const freqGhz = params?.freqGhz ?? 5.0;
+
+  if (t1Us <= 0 || t2Us <= 0) {
+    throw new Error("t1Us and t2Us must be strictly positive");
+  }
+  if (cycleNs <= 0) {
+    throw new Error("cycleNs must be strictly positive");
+  }
+  if (tempMk <= 0 || freqGhz <= 0) {
+    throw new Error("tempMk and freqGhz must be strictly positive");
+  }
+
+  const t2EffectiveUs = Math.min(t2Us, 2.0 * t1Us);
+  const tUs = cycleNs / 1000.0;
+
+  const expT1 = Math.exp(-tUs / t1Us);
+  const expT2 = Math.exp(-tUs / t2EffectiveUs);
+  const gammaPhiInvUs = Math.max(0.0, 1.0 / t2EffectiveUs - 1.0 / (2.0 * t1Us));
+  const tPhiUs = gammaPhiInvUs > 1e-12 ? 1.0 / gammaPhiInvUs : null;
+
+  const processFidelity = (1.0 + expT1 + 2.0 * expT2) / 4.0;
+  const averageFidelity = (2.0 * processFidelity + 1.0) / 3.0;
+  const amplitudeDampingProb = 1.0 - expT1;
+  const phaseDampingProb = 0.5 * (1.0 - Math.exp(-tUs * gammaPhiInvUs));
+  const cycleDecoherenceError = 1.0 - processFidelity;
+
+  const hfOverKbMk = 47.992 * freqGhz;
+  const exponent = Math.min(700.0, hfOverKbMk / tempMk);
+  const thermalPhotonOccupation = 1.0 / (Math.exp(exponent) - 1.0);
+  const thermalExcitationError =
+    thermalPhotonOccupation / (1.0 + 2.0 * thermalPhotonOccupation);
+  const effectivePhysicalErrorRate = Math.min(
+    0.5,
+    cycleDecoherenceError + thermalExcitationError
+  );
+
+  return {
+    t1Us,
+    t2Us,
+    t2EffectiveUs,
+    tPhiUs,
+    cycleNs,
+    tempMk,
+    freqGhz,
+    amplitudeDampingProb,
+    phaseDampingProb,
+    processFidelity,
+    averageFidelity,
+    cycleDecoherenceError,
+    thermalPhotonOccupation,
+    thermalExcitationError,
+    effectivePhysicalErrorRate,
+  };
+}
+
+export interface PhysicalLogicalOverhead {
+  distance: CodeDistance;
+  logicalQubits: number;
+  dataQubitsPerLogical: number;
+  ancillaQubitsPerLogical: number;
+  physicalQubitsPerLogical: number;
+  correctableWeightT: number;
+  codeRate: number;
+  totalDataQubits: number;
+  totalAncillaQubits: number;
+  totalPhysicalQubits: number;
+}
+
+export function computePhysicalLogicalOverhead(
+  distance: number,
+  logicalQubits = 1
+): PhysicalLogicalOverhead {
+  const d = validateDistance(distance);
+  if (logicalQubits < 1 || !Number.isInteger(logicalQubits)) {
+    throw new Error("logicalQubits must be a positive integer");
+  }
+  const dataQubitsPerLogical = d * d;
+  const ancillaQubitsPerLogical = d * d - 1;
+  const physicalQubitsPerLogical = 2 * d * d - 1;
+  return {
+    distance: d,
+    logicalQubits,
+    dataQubitsPerLogical,
+    ancillaQubitsPerLogical,
+    physicalQubitsPerLogical,
+    correctableWeightT: (d - 1) / 2,
+    codeRate: 1.0 / physicalQubitsPerLogical,
+    totalDataQubits: logicalQubits * dataQubitsPerLogical,
+    totalAncillaQubits: logicalQubits * ancillaQubitsPerLogical,
+    totalPhysicalQubits: logicalQubits * physicalQubitsPerLogical,
+  };
+}
+
+export interface MonteCarloSampleShot {
+  seed: number;
+  injectedXCount: number;
+  injectedZCount: number;
+  syndromeDefects: number;
+  totalMwpmWeight: number;
+  logicalSuccess: boolean;
+}
+
+export interface MonteCarloBatchResult {
+  distance: CodeDistance;
+  physicalErrorRate: number;
+  baseSeed: number;
+  shots: number;
+  logicalFailures: number;
+  logicalSuccessRate: number;
+  empiricalLogicalErrorRate: number;
+  analyticLogicalErrorRate: number;
+  meanSyndromeDefects: number;
+  meanMatchingWeight: number;
+  zeroResidualVerified: boolean;
+  sampleShots: MonteCarloSampleShot[];
+}
+
+export function runMonteCarloBatch(params?: {
+  distance?: number;
+  physicalErrorRate?: number;
+  baseSeed?: number;
+  shots?: number;
+}): MonteCarloBatchResult {
+  const d = validateDistance(params?.distance ?? 5);
+  const physicalErrorRate = params?.physicalErrorRate ?? 0.006;
+  const baseSeed = params?.baseSeed ?? 1000;
+  const shots = params?.shots ?? 32;
+
+  if (shots < 1 || shots > 500) {
+    throw new Error("shots must be between 1 and 500");
+  }
+
+  let failures = 0;
+  let defectSum = 0;
+  let weightSum = 0;
+  let zeroResidualVerified = true;
+  const sampleShots: MonteCarloSampleShot[] = [];
+
+  for (let offset = 0; offset < shots; offset++) {
+    const shotSeed = baseSeed + offset;
+    const res = decodeSurfaceCode({
+      distance: d,
+      physicalErrorRate,
+      seed: shotSeed,
+    });
+    if (!res.logicalSuccess) failures += 1;
+    if (res.counts.residualDefectCount !== 0) zeroResidualVerified = false;
+    defectSum += res.counts.syndromeDefectCount;
+    weightSum += res.counts.totalMwpmWeight;
+    if (offset < 12) {
+      sampleShots.push({
+        seed: shotSeed,
+        injectedXCount: res.counts.injectedXCount,
+        injectedZCount: res.counts.injectedZCount,
+        syndromeDefects: res.counts.syndromeDefectCount,
+        totalMwpmWeight: res.counts.totalMwpmWeight,
+        logicalSuccess: res.logicalSuccess,
+      });
+    }
+  }
+
+  return {
+    distance: d,
+    physicalErrorRate,
+    baseSeed,
+    shots,
+    logicalFailures: failures,
+    logicalSuccessRate: Number(((shots - failures) / shots).toFixed(6)),
+    empiricalLogicalErrorRate: Number((failures / shots).toFixed(6)),
+    analyticLogicalErrorRate: analyticLogicalErrorRate(physicalErrorRate, d),
+    meanSyndromeDefects: Number((defectSum / shots).toFixed(4)),
+    meanMatchingWeight: Number((weightSum / shots).toFixed(4)),
+    zeroResidualVerified,
+    sampleShots,
   };
 }

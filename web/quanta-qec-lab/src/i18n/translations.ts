@@ -1,63 +1,101 @@
-export type Lang = "en" | "vi";
+export type Lang = 'en' | 'vi';
 
 export interface Dictionary {
   brandTitle: string;
   brandSubtitle: string;
   versionBadge: string;
-  cryoStatusTag: string;
+  twinModeBadge: string;
   kpiCodeLabel: string;
-  kpiThresholdLabel: string;
   kpiLambdaLabel: string;
   kpiMxcLabel: string;
-  tabs: {
-    tab01: string;
-    tab02: string;
-    tab03: string;
-    tab04: string;
+  kpiFidelityLabel: string;
+  stage: {
+    camHero: string;
+    camMacro: string;
+    camChandelier: string;
+    camMxc: string;
+    lightGold: string;
+    lightViolet: string;
+    lightSwitchToViolet: string;
+    lightSwitchToGold: string;
+    cutawayPrefix: string;
+    cutOpen: string;
+    cutSlice: string;
+    cutShield: string;
+    resetCam: string;
+    motionPause: string;
+    motionPlay: string;
+    legendData: string;
+    legendXStab: string;
+    legendZStab: string;
+    legendFault: string;
+    legendMwpm: string;
+    defectsUnit: string;
+    clickPrompt: string;
+    webglFallback: string;
   };
-  tab01: {
-    viewportTitle: string;
-    viewportHint: string;
-    camIso: string;
-    camTop: string;
-    camCryo: string;
-    clickModeLabel: string;
-    clickModeX: string;
-    clickModeZ: string;
-    injectBtnPrefix: string;
-    injectBtnSuffix: string;
-    decodeBtn: string;
-    clearBtn: string;
+  rail: {
+    heading: string;
+    clickFaultLabel: string;
+    faultX: string;
+    faultZ: string;
+    faultY: string;
+    injectNoise: string;
+    runDecoder: string;
+    clearLattice: string;
     distanceLabel: string;
     noiseRateLabel: string;
     seedLabel: string;
-    nextSeed: string;
+    stepSeed: string;
     verdictAwaiting: string;
     verdictSuccess: string;
     verdictFailure: string;
     verdictClean: string;
-    dataQubits: string;
-    ancillas: string;
+    dataAncilla: string;
     syndromeDefects: string;
-    matchingChains: string;
-    residualDefects: string;
-    logicalErrors: string;
+    mwpmWeight: string;
+    logicalVerdict: string;
     ledgerTitle: string;
     ledgerEmpty: string;
     colType: string;
     colPair: string;
     colWeight: string;
     colQubits: string;
-    legendData: string;
-    legendXStab: string;
-    legendZStab: string;
-    legendDefect: string;
-    legendChain: string;
-    rendererWebgl: string;
-    rendererSvg: string;
-    motionPause: string;
-    motionResume: string;
-    resetCam: string;
+    wheelHint: string;
+  };
+  workbench: {
+    sectionTitle: string;
+    sectionSubtitle: string;
+    tabThreshold: string;
+    tabCryo: string;
+    tabMonteCarlo: string;
+    tabStim: string;
+    decohTitle: string;
+    decohSubtitle: string;
+    t1Label: string;
+    t2Label: string;
+    cycleLabel: string;
+    avgFidelity: string;
+    procFidelity: string;
+    cycleError: string;
+    overheadTitle: string;
+    fiveStageTitle: string;
+    mcTitle: string;
+    mcSubtitle: string;
+    mcShotsLabel: string;
+    mcRunBtn: string;
+    mcFailures: string;
+    mcSuccessRate: string;
+    mcMeanDefects: string;
+    mcMeanWeight: string;
+    mcLoadShot: string;
+    compareTitle: string;
+    colDist: string;
+    colOverhead: string;
+    colPL: string;
+    colLifetime: string;
+    colCryoMods: string;
+    printDossier: string;
   };
   shortcuts: {
     triggerLabel: string;
@@ -143,283 +181,359 @@ export interface Dictionary {
 
 export const TRANSLATIONS: Record<Lang, Dictionary> = {
   en: {
-    brandTitle: "QUANTA QEC SURFACE",
-    brandSubtitle: "Fault-Tolerant Rotated Surface Code, MWPM Syndrome Decoder & 15mK Cryostat Twin",
-    versionBadge: "v3.0 GOLD",
-    cryoStatusTag: "MXC 15.0 mK",
-    kpiCodeLabel: "SURFACE CODE",
-    kpiThresholdLabel: "THRESHOLD p_th",
-    kpiLambdaLabel: "SUPPRESSION LAMBDA",
-    kpiMxcLabel: "15mK MXC LOAD",
-    tabs: {
-      tab01: "01 // 3D SURFACE CODE & MWPM DECODER",
-      tab02: "02 // ERROR THRESHOLD & LAMBDA SUPPRESSION",
-      tab03: "03 // 15mK DILUTION CRYOSTAT THERMAL BUDGET",
-      tab04: "04 // STIM CIRCUIT & QEC REPORT EXPORT",
+    brandTitle: 'QUANTA QEC SURFACE',
+    brandSubtitle: '5-Stage 15mK Dilution Cryostat & Rotated Surface-Code MWPM Studio',
+    versionBadge: 'v4.0 GOLD',
+    twinModeBadge: 'DETERMINISTIC TWIN',
+    kpiCodeLabel: 'SURFACE CODE',
+    kpiLambdaLabel: 'WILLOW LAMBDA',
+    kpiMxcLabel: '15mK MXC LOAD',
+    kpiFidelityLabel: 'T1/T2 FIDELITY',
+    stage: {
+      camHero: 'Cryo Hero',
+      camMacro: 'Lattice Macro',
+      camChandelier: '5-Stage Full',
+      camMxc: '15mK Mixing',
+      lightGold: 'Cryo Gold',
+      lightViolet: 'Night Violet',
+      lightSwitchToViolet: 'Night Violet',
+      lightSwitchToGold: 'Cryo Gold',
+      cutawayPrefix: 'Cutaway',
+      cutOpen: 'Open',
+      cutSlice: 'Slice',
+      cutShield: 'Shield',
+      resetCam: 'Reset',
+      motionPause: 'Pause',
+      motionPlay: 'Play',
+      legendData: 'Data',
+      legendXStab: 'X-Stab',
+      legendZStab: 'Z-Stab',
+      legendFault: 'Fault',
+      legendMwpm: 'MWPM',
+      defectsUnit: 'defects',
+      clickPrompt: 'Click',
+      webglFallback: 'WebGL2 renderer unavailable on this device.',
     },
-    tab01: {
-      viewportTitle: "3D ROTATED PLANAR QUBIT LATTICE",
-      viewportHint: "Click any data qubit sphere to inject Pauli noise; drag to orbit, scroll to zoom.",
-      camIso: "LATTICE ISO",
-      camTop: "TOP GRID",
-      camCryo: "CRYO STACK",
-      clickModeLabel: "CLICK GATE FAULT",
-      clickModeX: "X BIT-FLIP",
-      clickModeZ: "Z PHASE-FLIP",
-      injectBtnPrefix: "INJECT",
-      injectBtnSuffix: "PHYSICAL GATE NOISE",
-      decodeBtn: "RUN MWPM DECODER",
-      clearBtn: "CLEAR LATTICE",
-      distanceLabel: "CODE DISTANCE (d)",
-      noiseRateLabel: "PHYSICAL ERROR RATE (p)",
-      seedLabel: "DETERMINISTIC SEED",
-      nextSeed: "STEP",
-      verdictAwaiting: "SYNDROME DEFECTS ACTIVE — RUN MWPM DECODER",
-      verdictSuccess: "LOGICAL SUCCESS — 0 RESIDUAL SYNDROME DEFECTS",
-      verdictFailure: "LOGICAL ERROR — CHAIN SPAN EXCEEDED t = (d-1)/2",
-      verdictClean: "NOISE-FREE GROUND STATE — CLICK QUBIT OR INJECT NOISE",
-      dataQubits: "DATA QUBITS (d^2)",
-      ancillas: "ANCILLAS (d^2-1)",
-      syndromeDefects: "SYNDROME DEFECTS",
-      matchingChains: "MWPM CHAINS",
-      residualDefects: "RESIDUAL DEFECTS",
-      logicalErrors: "LOGICAL X / Z",
-      ledgerTitle: "MWPM SYNDROME MATCHING LEDGER",
-      ledgerEmpty: "No active matching chains. Inject physical noise or click qubits, then run MWPM.",
-      colType: "OP",
-      colPair: "DEFECT MATCH",
-      colWeight: "WT",
-      colQubits: "RECOVERY QUBITS",
-      legendData: "Data Qubit",
-      legendXStab: "X-Stabilizer",
-      legendZStab: "Z-Stabilizer",
-      legendDefect: "Syndrome Fault",
-      legendChain: "MWPM Recovery",
-      rendererWebgl: "WEBGL 3D LIVE",
-      rendererSvg: "INTERACTIVE SVG FALLBACK",
-      motionPause: "PAUSE",
-      motionResume: "PLAY",
-      resetCam: "RESET CAM",
+    rail: {
+      heading: 'QPU FAULT & MWPM CONTROL',
+      clickFaultLabel: 'CLICK FAULT GATE',
+      faultX: 'Pauli X',
+      faultZ: 'Pauli Z',
+      faultY: 'Pauli Y',
+      injectNoise: 'Inject Noise',
+      runDecoder: 'Run MWPM',
+      clearLattice: 'Clear',
+      distanceLabel: 'CODE DISTANCE',
+      noiseRateLabel: 'GATE NOISE (p)',
+      seedLabel: 'PRNG SEED',
+      stepSeed: 'Next +1',
+      verdictAwaiting: 'SYNDROME ACTIVE — RUN MWPM',
+      verdictSuccess: 'LOGICAL PASS — 0 RESIDUAL',
+      verdictFailure: 'LOGICAL ERROR — CHAIN > t',
+      verdictClean: 'GROUND STATE — CLICK QUBIT',
+      dataAncilla: 'QUBITS / ANCILLA',
+      syndromeDefects: 'DEFECTS / RESIDUAL',
+      mwpmWeight: 'MWPM WEIGHT',
+      logicalVerdict: 'LOGICAL X / Z',
+      ledgerTitle: 'MWPM MATCHING LEDGER',
+      ledgerEmpty: 'Click any transmon qubit or Inject Noise, then Run MWPM.',
+      colType: 'OP',
+      colPair: 'DEFECT PAIR',
+      colWeight: 'WT',
+      colQubits: 'RECOVERY',
+      wheelHint: 'Drag to orbit | Ctrl+Scroll or +/- to zoom | Scroll page freely',
+    },
+    workbench: {
+      sectionTitle: 'DEEP CRYOGENIC & FAULT-TOLERANT WORKBENCH',
+      sectionSubtitle: 'Willow Threshold Scaling, T1/T2 Decoherence, 5-Stage Cryostat Thermal Cascade, Monte-Carlo Replay & Stim Export',
+      tabThreshold: 'Threshold & T1/T2',
+      tabCryo: '5-Stage Cryostat',
+      tabMonteCarlo: 'Monte-Carlo & Compare',
+      tabStim: 'Stim & A4 Export',
+      decohTitle: 'TRANSMON T1/T2 DECOHERENCE & OVERHEAD',
+      decohSubtitle: 'Nielsen Lindblad single-qubit cycle fidelity & 5 GHz thermal photon noise at 15 mK.',
+      t1Label: 'RELAXATION T1',
+      t2Label: 'DEPHASING T2',
+      cycleLabel: 'QEC CYCLE TIME',
+      avgFidelity: 'AVG CYCLE FIDELITY',
+      procFidelity: 'PROCESS FIDELITY',
+      cycleError: 'EFFECTIVE p_cycle',
+      overheadTitle: 'PHYSICAL-TO-LOGICAL OVERHEAD (2d^2 - 1)',
+      fiveStageTitle: '5-STAGE DILUTION CHANDELIER CASCADE (50K -> 15mK)',
+      mcTitle: 'SEEDED MONTE-CARLO SYNDROME REPLAY',
+      mcSubtitle: 'Deterministic Mulberry32 batch decoder verifying 0 residual syndromes across consecutive shots.',
+      mcShotsLabel: 'MONTE-CARLO SHOTS',
+      mcRunBtn: 'Next Batch (+32)',
+      mcFailures: 'LOGICAL FAILURES',
+      mcSuccessRate: 'SUCCESS RATE',
+      mcMeanDefects: 'MEAN DEFECTS',
+      mcMeanWeight: 'MEAN MWPM WT',
+      mcLoadShot: 'Load 3D',
+      compareTitle: '3-DISTANCE FAULT-TOLERANT COMPARATOR',
+      colDist: 'CODE',
+      colOverhead: 'PHYS / LOGICAL',
+      colPL: 'LOGICAL p_L',
+      colLifetime: 'CYCLES / ERR',
+      colCryoMods: '100L CRYO MODS',
+      printDossier: 'PRINT A4 DOSSIER',
     },
     shortcuts: {
-      triggerLabel: "KEYS ?",
-      title: "STUDIO KEYBOARD SHORTCUTS",
-      closeLabel: "ESC",
-      tabsDesc: "Switch workbench tabs",
-      spaceDesc: "Play / Pause 3D lattice pulse",
-      resetDesc: "Smooth reset 3D camera",
-      langDesc: "Toggle EN / VI language",
-      helpDesc: "Toggle shortcut legend",
+      triggerLabel: 'Keys ?',
+      title: 'STUDIO KEYBOARD SHORTCUTS',
+      closeLabel: 'ESC',
+      tabsDesc: 'Switch deep workbench modules',
+      spaceDesc: 'Play / Pause 3D microwave pulse',
+      resetDesc: 'Reset 3D hero camera',
+      langDesc: 'Toggle EN / VI language',
+      helpDesc: 'Toggle shortcut dialog',
     },
     tab02: {
-      title: "ERROR THRESHOLD & WILLOW LAMBDA SUPPRESSION",
-      subtitle: "Analytic logical error scaling p_L = 0.1 * (p / p_th)^((d + 1) / 2) crossing cleanly at p_th = 1.0%.",
-      probeLabel: "PHYSICAL ERROR PROBE (p)",
-      regimeBelow: "BELOW THRESHOLD (EXPONENTIAL SUPPRESSION)",
-      regimeAt: "AT CRITICAL THRESHOLD (p = p_th)",
-      regimeAbove: "ABOVE THRESHOLD (LARGER d DEGRADES p_L)",
-      lambdaCardTitle: "ERROR SUPPRESSION FACTOR (LAMBDA)",
-      lambdaSubtext: "Factor reduction in p_L per +2 increase in distance d",
-      willowRef: "Google Willow Ref: Lambda = 2.14",
-      chartTitle: "LOG-LOG SURFACE CODE THRESHOLD CURVES (d = 3, 5, 7, 9, 11)",
-      xAxisLabel: "Physical Gate Error Rate p (%)",
-      yAxisLabel: "Logical Error Rate per Cycle p_L",
-      thresholdLabel: "p_th = 1.0%",
-      tableTitle: "CODE DISTANCE OVERHEAD AT PROBE p",
-      colDist: "DISTANCE",
-      colPhys: "PHYS / LOGICAL",
-      colPL: "LOGICAL p_L",
-      colLifetime: "CYCLES / ERROR",
-      targetsTitle: "FAULT-TOLERANT TARGET DISTANCE CALCULATOR",
-      targetUnachievable: "Unachievable above p_th",
-      targetQubits: "phys qubits / logical",
+      title: 'ERROR THRESHOLD & WILLOW LAMBDA SUPPRESSION',
+      subtitle: 'Analytic logical error scaling p_L = 0.1 * (p / p_th)^((d + 1) / 2) crossing cleanly at p_th = 1.0%.',
+      probeLabel: 'PHYSICAL ERROR PROBE (p)',
+      regimeBelow: 'BELOW THRESHOLD',
+      regimeAt: 'AT THRESHOLD',
+      regimeAbove: 'ABOVE THRESHOLD',
+      lambdaCardTitle: 'SUPPRESSION FACTOR (LAMBDA)',
+      lambdaSubtext: 'Logical error reduction per +2 step in code distance d.',
+      willowRef: 'Willow Ref: 2.14x',
+      chartTitle: 'LOG-LOG THRESHOLD CURVES (d = 3..11)',
+      xAxisLabel: 'Physical Gate Error Rate p (%)',
+      yAxisLabel: 'Logical Error Rate per Cycle p_L',
+      thresholdLabel: 'p_th = 1.0%',
+      tableTitle: 'DISTANCE OVERHEAD AT PROBE p',
+      colDist: 'DIST',
+      colPhys: 'PHYS/LOG',
+      colPL: 'p_L',
+      colLifetime: 'CYCLES',
+      targetsTitle: 'FAULT-TOLERANT TARGET DISTANCE',
+      targetUnachievable: 'Blocked above p_th',
+      targetQubits: 'phys / logical',
     },
     tab03: {
-      title: "15mK DILUTION REFRIGERATOR THERMAL BUDGET",
-      subtitle: "Multi-stage cryogenic heat load cascade (4K Pulse-Tube -> 800mK Still -> 15mK Mixing Chamber) from 100 to 10,000 physical qubits.",
-      qubitsLabel: "PHYSICAL QUBITS",
-      distanceLabel: "LOGICAL CODE DISTANCE",
-      muxLabel: "READOUT MUX RATIO",
-      archLabel: "CRYO WIRING ARCHITECTURE",
-      archCoax: "Standard NbTi Coax",
-      archCmos: "4K Cryo-CMOS MUX",
-      archPhotonic: "Photonic Fiber Link",
-      mxcTemp: "EQUILIBRIUM MXC TEMP",
-      photonOcc: "5 GHz THERMAL PHOTONS",
-      logicalCap: "LOGICAL QUBIT CAPACITY",
-      cryoModules: "CRYOSTAT MODULES REQ.",
-      maxSingleCryo: "MAX SINGLE-CRYO QUBITS",
-      heatLoad: "HEAT LOAD",
-      capacity: "CAPACITY",
-      headroom: "HEADROOM",
-      utilization: "UTILIZATION",
-      statusNominal: "NOMINAL",
-      statusWarning: "NEAR LIMIT",
-      statusOverload: "THERMAL OVERLOAD",
-      chartTitle: "15mK MIXING CHAMBER SCALING CURVE (100 -> 10,000 PHYSICAL QUBITS)",
-      chartCeiling: "25 uW Single-MXC Ceiling",
-      chartXAxis: "Physical Qubit Count (N)",
-      chartYAxis: "15mK Heat Load (uW)",
+      title: '15mK DILUTION REFRIGERATOR THERMAL BUDGET',
+      subtitle: 'Multi-stage cryogenic heat load cascade (50K -> 4K -> 800mK -> 100mK -> 15mK) from 100 to 10,000 qubits.',
+      qubitsLabel: 'PHYSICAL QUBITS',
+      distanceLabel: 'LOGICAL DISTANCE',
+      muxLabel: 'READOUT MUX',
+      archLabel: 'WIRING ARCHITECTURE',
+      archCoax: 'NbTi Coax',
+      archCmos: 'Cryo-CMOS',
+      archPhotonic: 'Photonic',
+      mxcTemp: 'MXC TEMP',
+      photonOcc: '5 GHz PHOTONS',
+      logicalCap: 'LOGICAL CAPACITY',
+      cryoModules: 'CRYO MODULES',
+      maxSingleCryo: 'MAX / 1 CRYO',
+      heatLoad: 'HEAT LOAD',
+      capacity: 'CAPACITY',
+      headroom: 'HEADROOM',
+      utilization: 'LOAD %',
+      statusNominal: 'NOMINAL',
+      statusWarning: 'WARNING',
+      statusOverload: 'OVERLOAD',
+      chartTitle: '15mK MIXING CHAMBER SCALING (100 -> 10,000 QUBITS)',
+      chartCeiling: '25 uW MXC Ceiling',
+      chartXAxis: 'Physical Qubits (N)',
+      chartYAxis: '15mK Load (uW)',
     },
     tab04: {
-      title: "GOOGLE STIM CIRCUIT & QEC AUDIT EXPORT",
-      subtitle: "Generate deterministic rotated planar surface code memory circuits compatible with Stim & PyMatching, plus full JSON engineering audit reports.",
-      distanceLabel: "CODE DISTANCE",
-      roundsLabel: "SYNDROME ROUNDS",
-      basisLabel: "MEMORY BASIS",
-      noiseLabel: "CIRCUIT NOISE (p)",
-      copyStim: "COPY STIM CIRCUIT",
-      copied: "COPIED TO CLIPBOARD",
-      downloadStim: "DOWNLOAD .STIM",
-      downloadReport: "EXPORT JSON QEC REPORT",
-      totalQubits: "TOTAL QUBITS",
-      detectors: "DETECTORS",
-      cxGates: "CX GATES",
-      circuitLines: "STIM LINES",
-      previewHeader: "GENERATED .STIM CIRCUIT PAYLOAD",
+      title: 'GOOGLE STIM CIRCUIT & QEC AUDIT EXPORT',
+      subtitle: 'Deterministic rotated planar surface code circuits for Stim & PyMatching, JSON audit & printable A4 dossier.',
+      distanceLabel: 'CODE DISTANCE',
+      roundsLabel: 'SYNDROME ROUNDS',
+      basisLabel: 'BASIS',
+      noiseLabel: 'NOISE (p)',
+      copyStim: 'Copy Stim',
+      copied: 'Copied',
+      downloadStim: 'Download .stim',
+      downloadReport: 'Export JSON',
+      totalQubits: 'TOTAL QUBITS',
+      detectors: 'DETECTORS',
+      cxGates: 'CX GATES',
+      circuitLines: 'STIM LINES',
+      previewHeader: 'GENERATED .STIM PAYLOAD',
     },
-    loadingModule: "INITIALIZING CRYOGENIC WORKBENCH MODULE...",
-    footerLeft: "QUANTA QEC SURFACE v3.0 // ROTATED [[d^2, 1, d]] MWPM + 15mK CRYOSTAT TWIN",
-    footerRight: "FASTAPI PYTHON 3.12 + REACT 18 THREE.JS // ZERO-TRUST STRICT CSP",
+    loadingModule: 'Loading cryogenic workbench...',
+    footerLeft: 'QUANTA QEC SURFACE v4.0 // OXFORD CRYO-GOLD 5-STAGE CHANDELIER + ROTATED [[d^2,1,d]] MWPM',
+    footerRight: 'FASTAPI PYTHON 3.12 + REACT 18 WEBGL2 // ZERO-TRUST STRICT CSP',
   },
   vi: {
-    brandTitle: "QUANTA QEC SURFACE",
-    brandSubtitle: "Mã Bề Mặt Xoay Chống Lỗi Lượng Tử, Bộ Giải Mã MWPM 3D & Mô Phỏng Tủ Lạnh 15mK",
-    versionBadge: "v3.0 GOLD",
-    cryoStatusTag: "MXC 15.0 mK",
-    kpiCodeLabel: "MÃ BỀ MẶT",
-    kpiThresholdLabel: "NGƯỠNG p_th",
-    kpiLambdaLabel: "HỆ SỐ NÉN LAMBDA",
-    kpiMxcLabel: "TẢI NHIỆT 15mK",
-    tabs: {
-      tab01: "01 // LƯỚI QUBIT 3D & GIẢI MÃ MWPM",
-      tab02: "02 // NGƯỠNG LỖI & HỆ SỐ LAMBDA",
-      tab03: "03 // NGÂN SÁCH NHIỆT TỦ LẠNH 15mK",
-      tab04: "04 // XUẤT MẠCH STIM & BÁO CÁO QEC",
+    brandTitle: 'QUANTA QEC SURFACE',
+    brandSubtitle: 'Tủ Lạnh 5 Tầng 15mK & Bộ Giải Mã Mã Bề Mặt MWPM',
+    versionBadge: 'v4.0 GOLD',
+    twinModeBadge: 'MÔ PHỎNG TẤT ĐỊNH',
+    kpiCodeLabel: 'MÃ BỀ MẶT',
+    kpiLambdaLabel: 'HỆ SỐ LAMBDA',
+    kpiMxcLabel: 'TẢI 15mK MXC',
+    kpiFidelityLabel: 'ĐỘ TIN CẬY T1/T2',
+    stage: {
+      camHero: 'Góc Chính',
+      camMacro: 'Cận Lưới',
+      camChandelier: 'Đèn 5 Tầng',
+      camMxc: 'Buồng 15mK',
+      lightGold: 'Vàng Cryo',
+      lightViolet: 'Tím Đêm',
+      lightSwitchToViolet: 'Tím Đêm',
+      lightSwitchToGold: 'Vàng Cryo',
+      cutawayPrefix: 'Mặt Cắt',
+      cutOpen: 'Mở',
+      cutSlice: 'Cắt',
+      cutShield: 'Kín',
+      resetCam: 'Đặt Lại',
+      motionPause: 'Dừng',
+      motionPlay: 'Chạy',
+      legendData: 'Dữ Liệu',
+      legendXStab: 'Ổn Định X',
+      legendZStab: 'Ổn Định Z',
+      legendFault: 'Lỗi',
+      legendMwpm: 'MWPM',
+      defectsUnit: 'hội chứng',
+      clickPrompt: 'Nhấn',
+      webglFallback: 'Thiết bị không hỗ trợ WebGL2.',
     },
-    tab01: {
-      viewportTitle: "LƯỚI QUBIT BỀ MẶT XOAY 3D",
-      viewportHint: "Nhấn vào qubit dữ liệu để bơm nhiễu Pauli; kéo để xoay góc nhìn, cuộn để thu phóng.",
-      camIso: "LATTICE ISO",
-      camTop: "TOP GRID",
-      camCryo: "CRYO STACK",
-      clickModeLabel: "LỖI KHI NHẤN QUBIT",
-      clickModeX: "X LẬT BIT",
-      clickModeZ: "Z LẬT PHA",
-      injectBtnPrefix: "BƠM",
-      injectBtnSuffix: "NHIỄU CỔNG VẬT LÝ",
-      decodeBtn: "CHẠY GIẢI MÃ MWPM",
-      clearBtn: "XÓA LƯỚI",
-      distanceLabel: "KHOẢNG CÁCH MÃ (d)",
-      noiseRateLabel: "TỶ LỆ LỖI VẬT LÝ (p)",
-      seedLabel: "HẠT GIỐNG CỐ ĐỊNH",
-      nextSeed: "TIẾP",
-      verdictAwaiting: "CÓ HỘI CHỨNG LỖI — NHẤN CHẠY GIẢI MÃ MWPM",
-      verdictSuccess: "KHÔI PHỤC LOGIC THÀNH CÔNG — 0 HỘI CHỨNG DƯ",
-      verdictFailure: "LỖI LOGIC — CHUỖI LỖI VƯỢT NGƯỠNG t = (d-1)/2",
-      verdictClean: "TRẠNG THÁI SẠCH — NHẤN QUBIT HOẶC BƠM NHIỄU",
-      dataQubits: "QUBIT DỮ LIỆU (d^2)",
-      ancillas: "ANCILLA (d^2-1)",
-      syndromeDefects: "HỘI CHỨNG LỖI",
-      matchingChains: "CHUỖI GHÉP MWPM",
-      residualDefects: "HỘI CHỨNG DƯ",
-      logicalErrors: "LỖI LOGIC X / Z",
-      ledgerTitle: "BẢNG GHÉP CẶP HỘI CHỨNG MWPM",
-      ledgerEmpty: "Chưa có chuỗi ghép. Hãy bơm nhiễu vật lý hoặc nhấn qubit rồi chạy MWPM.",
-      colType: "LOẠI",
-      colPair: "CẶP HỘI CHỨNG",
-      colWeight: "TRỌNG SỐ",
-      colQubits: "QUBIT KHÔI PHỤC",
-      legendData: "Qubit Dữ Liệu",
-      legendXStab: "Ổn Định X",
-      legendZStab: "Ổn Định Z",
-      legendDefect: "Hội Chứng Lỗi",
-      legendChain: "Chuỗi Sửa MWPM",
-      rendererWebgl: "WEBGL 3D TRỰC TIẾP",
-      rendererSvg: "SVG TƯƠNG TÁC DỰ PHÒNG",
-      motionPause: "TẠM DỪNG",
-      motionResume: "CHẠY",
-      resetCam: "ĐẶT LẠI CAM",
+    rail: {
+      heading: 'ĐIỀU KHIỂN LỖI & GIẢI MÃ',
+      clickFaultLabel: 'CHỌN LỖI KHI NHẤN',
+      faultX: 'Pauli X',
+      faultZ: 'Pauli Z',
+      faultY: 'Pauli Y',
+      injectNoise: 'Bơm Nhiễu',
+      runDecoder: 'Giải Mã',
+      clearLattice: 'Xóa Lưới',
+      distanceLabel: 'KHOẢNG CÁCH MÃ',
+      noiseRateLabel: 'NHIỄU CỔNG (p)',
+      seedLabel: 'HẠT GIỐNG',
+      stepSeed: 'Tiếp +1',
+      verdictAwaiting: 'CÓ HỘI CHỨNG — CHẠY MWPM',
+      verdictSuccess: 'KHÔI PHỤC TỐT — 0 DƯ',
+      verdictFailure: 'LỖI LOGIC — CHUỖI > t',
+      verdictClean: 'TRẠNG THÁI SẠCH — NHẤN QUBIT',
+      dataAncilla: 'QUBIT / ANCILLA',
+      syndromeDefects: 'HỘI CHỨNG / DƯ',
+      mwpmWeight: 'TRỌNG SỐ MWPM',
+      logicalVerdict: 'LOGIC X / Z',
+      ledgerTitle: 'BẢNG GHÉP CẶP MWPM',
+      ledgerEmpty: 'Nhấn qubit trên chip hoặc Bơm Nhiễu rồi bấm Giải Mã.',
+      colType: 'LOẠI',
+      colPair: 'CẶP LỖI',
+      colWeight: 'WT',
+      colQubits: 'KHÔI PHỤC',
+      wheelHint: 'Kéo để xoay | Ctrl+Cuộn hoặc +/- thu phóng | Cuộn trang tự do',
+    },
+    workbench: {
+      sectionTitle: 'BÀN KỸ THUẬT SIÊU LẠNH & CHỐNG LỖI',
+      sectionSubtitle: 'Ngưỡng Willow, T1/T2, Ngân Sách Nhiệt 5 Tầng, Monte-Carlo & Xuất Mạch Stim',
+      tabThreshold: 'Ngưỡng & T1/T2',
+      tabCryo: 'Tủ Lạnh 5 Tầng',
+      tabMonteCarlo: 'Monte-Carlo',
+      tabStim: 'Stim & In A4',
+      decohTitle: 'SUY GIẢM T1/T2 & CHI PHÍ QUBIT',
+      decohSubtitle: 'Độ tin cậy chu kỳ Lindblad Nielsen & nhiễu photon nhiệt 5 GHz tại 15 mK.',
+      t1Label: 'THỜI GIAN T1',
+      t2Label: 'THỜI GIAN T2',
+      cycleLabel: 'CHU KỲ QEC',
+      avgFidelity: 'ĐỘ TIN CẬY TB',
+      procFidelity: 'ĐỘ TIN CẬY QT',
+      cycleError: 'LỖI p_cycle',
+      overheadTitle: 'TỶ LỆ QUBIT VẬT LÝ / LOGIC (2d^2 - 1)',
+      fiveStageTitle: 'THÁP TẢI NHIỆT 5 TẦNG (50K -> 15mK)',
+      mcTitle: 'MÔ PHỎNG MONTE-CARLO HỘI CHỨNG',
+      mcSubtitle: 'Lô giải mã tất định Mulberry32 kiểm chứng 0 hội chứng dư trên từng mẫu.',
+      mcShotsLabel: 'SỐ MẪU',
+      mcRunBtn: 'Lô Kế (+32)',
+      mcFailures: 'SỐ LỖI LOGIC',
+      mcSuccessRate: 'TỶ LỆ ĐẠT',
+      mcMeanDefects: 'HỘI CHỨNG TB',
+      mcMeanWeight: 'TRỌNG SỐ TB',
+      mcLoadShot: 'Nạp 3D',
+      compareTitle: 'SO SÁNH 3 KHOẢNG CÁCH MÃ',
+      colDist: 'MÃ',
+      colOverhead: 'VL / LOGIC',
+      colPL: 'p_L',
+      colLifetime: 'CHU KỲ',
+      colCryoMods: 'TỦ / 100L',
+      printDossier: 'IN HỒ SƠ A4',
     },
     shortcuts: {
-      triggerLabel: "PHÍM ?",
-      title: "PHÍM TẮT ĐIỀU KHIỂN STUDIO",
-      closeLabel: "ESC",
-      tabsDesc: "Chuyển đổi 4 thẻ làm việc",
-      spaceDesc: "Chạy / Tạm dừng nhịp 3D",
-      resetDesc: "Đặt lại góc nhìn 3D mượt",
-      langDesc: "Đổi ngôn ngữ EN / VI",
-      helpDesc: "Bật / Tắt bảng phím tắt",
+      triggerLabel: 'Phím ?',
+      title: 'PHÍM TẮT ĐIỀU KHIỂN STUDIO',
+      closeLabel: 'ESC',
+      tabsDesc: 'Chuyển module phân tích bên dưới',
+      spaceDesc: 'Chạy / Dừng nhịp vi sóng 3D',
+      resetDesc: 'Đặt lại góc nhìn 3D chính',
+      langDesc: 'Đổi ngôn ngữ EN / VI',
+      helpDesc: 'Bật / Tắt bảng phím tắt',
     },
     tab02: {
-      title: "NGƯỠNG LỖI & HỆ SỐ NÉN LỖI WILLOW LAMBDA",
-      subtitle: "Quy luật suy giảm lỗi logic p_L = 0.1 * (p / p_th)^((d + 1) / 2) giao nhau chính xác tại p_th = 1.0%.",
-      probeLabel: "ĐIỂM ĐO LỖI VẬT LÝ (p)",
-      regimeBelow: "DƯỚI NGƯỠNG (NÉN LỖI HÀM MŨ)",
-      regimeAt: "TẠI NGƯỠNG TỚI HẠN (p = p_th)",
-      regimeAbove: "TRÊN NGƯỠNG (TĂNG d LÀM XẤU p_L)",
-      lambdaCardTitle: "HỆ SỐ NÉN LỖI (LAMBDA)",
-      lambdaSubtext: "Mức giảm p_L mỗi khi tăng khoảng cách mã thêm +2",
-      willowRef: "Tham chiếu Google Willow: Lambda = 2.14",
-      chartTitle: "ĐỒ THỊ LOG-LOG NGƯỠNG MÃ BỀ MẶT (d = 3, 5, 7, 9, 11)",
-      xAxisLabel: "Tỷ Lệ Lỗi Cổng Vật Lý p (%)",
-      yAxisLabel: "Tỷ Lệ Lỗi Logic Mỗi Chu Kỳ p_L",
-      thresholdLabel: "p_th = 1.0%",
-      tableTitle: "CHI PHÍ QUBIT THEO KHOẢNG CÁCH MÃ TẠI p",
-      colDist: "KHOẢNG CÁCH",
-      colPhys: "VẬT LÝ / LOGIC",
-      colPL: "LỖI LOGIC p_L",
-      colLifetime: "CHU KỲ / LỖI",
-      targetsTitle: "TÍNH KHOẢNG CÁCH MÃ CHO MỤC TIÊU CHỐNG LỖI",
-      targetUnachievable: "Không khả thi trên ngưỡng p_th",
-      targetQubits: "qubit vật lý / logic",
+      title: 'NGƯỠNG LỖI & HỆ SỐ NÉN WILLOW LAMBDA',
+      subtitle: 'Quy luật suy giảm lỗi logic p_L = 0.1 * (p / p_th)^((d + 1) / 2) giao nhau tại p_th = 1.0%.',
+      probeLabel: 'ĐIỂM ĐO LỖI VẬT LÝ (p)',
+      regimeBelow: 'DƯỚI NGƯỠNG',
+      regimeAt: 'TẠI NGƯỠNG',
+      regimeAbove: 'TRÊN NGƯỠNG',
+      lambdaCardTitle: 'HỆ SỐ NÉN LỖI (LAMBDA)',
+      lambdaSubtext: 'Mức giảm p_L mỗi khi tăng khoảng cách mã +2.',
+      willowRef: 'Willow: 2.14x',
+      chartTitle: 'ĐỒ THỊ LOG-LOG NGƯỠNG LỖI (d = 3..11)',
+      xAxisLabel: 'Tỷ Lệ Lỗi Vật Lý p (%)',
+      yAxisLabel: 'Tỷ Lệ Lỗi Logic Mỗi Chu Kỳ p_L',
+      thresholdLabel: 'p_th = 1.0%',
+      tableTitle: 'CHI PHÍ QUBIT TẠI ĐIỂM ĐO p',
+      colDist: 'MÃ d',
+      colPhys: 'VL/LOGIC',
+      colPL: 'p_L',
+      colLifetime: 'CHU KỲ',
+      targetsTitle: 'MỤC TIÊU CHỐNG LỖI LOGIC',
+      targetUnachievable: 'Chặn trên p_th',
+      targetQubits: 'vật lý / logic',
     },
     tab03: {
-      title: "NGÂN SÁCH NHIỆT TỦ LẠNH PHA LOÃNG 15mK",
-      subtitle: "Mô hình tải nhiệt đa tầng (4K Pulse-Tube -> 800mK Still -> 15mK Buồng Trộn) từ 100 đến 10,000 qubit vật lý.",
-      qubitsLabel: "SỐ QUBIT VẬT LÝ",
-      distanceLabel: "KHOẢNG CÁCH MÃ LOGIC",
-      muxLabel: "HỆ SỐ GHÉP KÊNH ĐỌC",
-      archLabel: "KIẾN TRÚC DÂY DẪN SIÊU LẠNH",
-      archCoax: "Cáp Đồng Trục NbTi",
-      archCmos: "Cryo-CMOS MUX 4K",
-      archPhotonic: "Liên Kết Quang Học",
-      mxcTemp: "NHIỆT ĐỘ CÂN BẰNG MXC",
-      photonOcc: "MẬT ĐỘ PHOTON NHIỆT 5GHz",
-      logicalCap: "SỐ QUBIT LOGIC TỐI ĐA",
-      cryoModules: "SỐ TỦ LẠNH CẦN THIẾT",
-      maxSingleCryo: "TỐI ĐA / 1 TỦ LẠNH",
-      heatLoad: "TẢI NHIỆT",
-      capacity: "CÔNG SUẤT LẠNH",
-      headroom: "DƯ ĐỊA",
-      utilization: "HIỆU SUẤT TẢI",
-      statusNominal: "ỔN ĐỊNH",
-      statusWarning: "CẬN NGƯỠNG",
-      statusOverload: "QUÁ TẢI NHIỆT",
-      chartTitle: "ĐƯỜNG CONG TẢI NHIỆT BUỒNG TRỘN 15mK (100 -> 10,000 QUBIT)",
-      chartCeiling: "Trần 25 uW / 1 Buồng Trộn MXC",
-      chartXAxis: "Số Lượng Qubit Vật Lý (N)",
-      chartYAxis: "Tải Nhiệt 15mK (uW)",
+      title: 'NGÂN SÁCH NHIỆT TỦ LẠNH PHA LOÃNG 15mK',
+      subtitle: 'Tải nhiệt 5 tầng (50K -> 4K -> 800mK -> 100mK -> 15mK) từ 100 đến 10,000 qubit.',
+      qubitsLabel: 'SỐ QUBIT VẬT LÝ',
+      distanceLabel: 'KHOẢNG CÁCH MÃ',
+      muxLabel: 'GHÉP KÊNH MUX',
+      archLabel: 'KIẾN TRÚC DÂY DẪN',
+      archCoax: 'Cáp NbTi',
+      archCmos: 'Cryo-CMOS',
+      archPhotonic: 'Quang Học',
+      mxcTemp: 'NHIỆT MXC',
+      photonOcc: 'PHOTON 5GHz',
+      logicalCap: 'QUBIT LOGIC',
+      cryoModules: 'SỐ TỦ LẠNH',
+      maxSingleCryo: 'TỐI ĐA / 1 TỦ',
+      heatLoad: 'TẢI NHIỆT',
+      capacity: 'CÔNG SUẤT',
+      headroom: 'DƯ ĐỊA',
+      utilization: 'TẢI %',
+      statusNominal: 'ỔN ĐỊNH',
+      statusWarning: 'CẬN NGƯỠNG',
+      statusOverload: 'QUÁ TẢI',
+      chartTitle: 'ĐƯỜNG CONG TẢI NHIỆT 15mK (100 -> 10,000 QUBIT)',
+      chartCeiling: 'Trần 25 uW MXC',
+      chartXAxis: 'Số Qubit Vật Lý (N)',
+      chartYAxis: 'Tải 15mK (uW)',
     },
     tab04: {
-      title: "XUẤT MẠCH GOOGLE STIM & BÁO CÁO KIỂM TOÁN QEC",
-      subtitle: "Tạo mạch bộ nhớ mã bề mặt xoay chuẩn Stim & PyMatching cùng báo cáo kỹ thuật JSON đầy đủ.",
-      distanceLabel: "KHOẢNG CÁCH MÃ",
-      roundsLabel: "SỐ VÒNG HỘI CHỨNG",
-      basisLabel: "CƠ SỞ BỘ NHỚ",
-      noiseLabel: "NHIỄU MẠCH (p)",
-      copyStim: "SAO CHÉP MẠCH STIM",
-      copied: "ĐÃ SAO CHÉP",
-      downloadStim: "TẢI FILE .STIM",
-      downloadReport: "XUẤT BÁO CÁO JSON QEC",
-      totalQubits: "TỔNG QUBIT",
-      detectors: "BỘ PHÁT HIỆN",
-      cxGates: "CỔNG CX",
-      circuitLines: "DÒNG LỆNH STIM",
-      previewHeader: "NỘI DUNG MẠCH .STIM ĐÃ TẠO",
+      title: 'XUẤT MẠCH GOOGLE STIM & HỒ SƠ KIỂM TOÁN',
+      subtitle: 'Tạo mạch mã bề mặt chuẩn Stim & PyMatching, báo cáo JSON và hồ sơ kiến trúc A4.',
+      distanceLabel: 'KHOẢNG CÁCH MÃ',
+      roundsLabel: 'SỐ VÒNG HỘI CHỨNG',
+      basisLabel: 'CƠ SỞ',
+      noiseLabel: 'NHIỄU (p)',
+      copyStim: 'Sao Chép Stim',
+      copied: 'Đã Chép',
+      downloadStim: 'Tải .stim',
+      downloadReport: 'Xuất JSON',
+      totalQubits: 'TỔNG QUBIT',
+      detectors: 'BỘ PHÁT HIỆN',
+      cxGates: 'CỔNG CX',
+      circuitLines: 'DÒNG STIM',
+      previewHeader: 'NỘI DUNG MẠCH .STIM',
     },
-    loadingModule: "ĐANG KHỞI TẠO MODULE SIÊU LẠNH...",
-    footerLeft: "QUANTA QEC SURFACE v3.0 // MÃ XOAY [[d^2, 1, d]] MWPM + TỦ LẠNH 15mK",
-    footerRight: "FASTAPI PYTHON 3.12 + REACT 18 THREE.JS // BẢO MẬT CSP NGHIÊM NGẶT",
+    loadingModule: 'Đang tải bàn kỹ thuật siêu lạnh...',
+    footerLeft: 'QUANTA QEC SURFACE v4.0 // TỦ LẠNH 5 TẦNG VÀNG CRYO + MÃ XOAY [[d^2,1,d]] MWPM',
+    footerRight: 'FASTAPI PYTHON 3.12 + REACT 18 WEBGL2 // BẢO MẬT CSP NGHIÊM NGẶT',
   },
 };

@@ -9,37 +9,51 @@ CryoArchitecture = Literal["standard_coax", "cryo_cmos_mux", "photonic_link"]
 
 # Stage baseline cooling powers in micro-Watts (Bluefors XLD1000-class reference)
 STAGE_CAPACITY_UW: Dict[str, float] = {
-    "4K": 1_800_000.0,   # 1.8 W (dual PT420 pulse-tube stage)
-    "800mK": 40_000.0,   # 40 mW (Still stage)
-    "15mK": 25.0,        # 25 µW (Mixing Chamber at 15 mK)
+    "50K": 40_000_000.0,  # 40 W (PT1 50K radiation shield flange)
+    "4K": 1_800_000.0,    # 1.8 W (dual PT420 pulse-tube stage)
+    "800mK": 40_000.0,    # 40 mW (Still stage)
+    "100mK": 400.0,       # 400 µW (Cold Plate / 100 mK ICP stage)
+    "15mK": 25.0,         # 25 µW (Mixing Chamber at 15 mK)
 }
 
 # Per-qubit heat load coefficients (µW / physical qubit) before readout MUX adjustment.
 # Based on Krinner et al. (EPJ Quantum Technology 2019) & modular cryo-engineering scaling.
 ARCHITECTURE_PROFILES: Dict[str, Dict[str, float]] = {
     "standard_coax": {
+        "drive_50k_uw": 1850.0,     # Stainless coax room-temp to 50K thermal anchor
+        "readout_50k_uw": 1200.0,
         "drive_4k_uw": 120.0,       # 20 dB attenuators + stainless steel coax conduction
         "readout_4k_uw": 180.0,     # HEMT LNA (~4-6 mW shared across readout MUX)
         "drive_800mk_uw": 2.8,      # 10 dB attenuators + NbTi thermal anchor
         "readout_800mk_uw": 3.2,
+        "drive_100mk_uw": 0.14,     # Cold-plate microwave isolators & thermalized clamps
+        "readout_100mk_uw": 0.22,
         "passive_15mk_uw": 0.0045,  # NbTi superconducting coax passive conduction (4.5 nW)
         "active_15mk_uw": 0.0155,   # 20 dB MXC attenuation + XY/Z flux dissipation (15.5 nW)
         "readout_15mk_uw": 0.0080,  # Readout resonator + Purcell filter load (shared by MUX)
     },
     "cryo_cmos_mux": {
+        "drive_50k_uw": 1150.0,
+        "readout_50k_uw": 950.0,
         "drive_4k_uw": 210.0,       # Cryo-CMOS controller IC dissipates power at 4K
         "readout_4k_uw": 160.0,
         "drive_800mk_uw": 1.1,      # Greatly reduced coax count below 4K
         "readout_800mk_uw": 1.6,
+        "drive_100mk_uw": 0.065,
+        "readout_100mk_uw": 0.11,
         "passive_15mk_uw": 0.0018,  # Multiplexed flex-ribbon lines
         "active_15mk_uw": 0.0072,
         "readout_15mk_uw": 0.0040,
     },
     "photonic_link": {
+        "drive_50k_uw": 420.0,
+        "readout_50k_uw": 520.0,
         "drive_4k_uw": 65.0,        # Optical fiber has negligible thermal conductivity
         "readout_4k_uw": 95.0,
         "drive_800mk_uw": 0.45,
         "readout_800mk_uw": 0.60,
+        "drive_100mk_uw": 0.025,
+        "readout_100mk_uw": 0.045,
         "passive_15mk_uw": 0.0005,  # Silica fiber passive heat leak (~0.5 nW)
         "active_15mk_uw": 0.0042,   # Photodiode RF conversion dissipation
         "readout_15mk_uw": 0.0025,
@@ -47,9 +61,11 @@ ARCHITECTURE_PROFILES: Dict[str, Dict[str, float]] = {
 }
 
 BASE_PARASITIC_LOAD_UW: Dict[str, float] = {
-    "4K": 45_000.0,   # Radiation shields + support struts (45 mW)
-    "800mK": 1_200.0, # Still plate structural conduction (1.2 mW)
-    "15mK": 1.2,      # MXC radiation shield & thermometry parasitic (1.2 µW)
+    "50K": 2_500_000.0,  # 2.5 W vacuum can radiation shield & flanges
+    "4K": 45_000.0,      # Radiation shields + support struts (45 mW)
+    "800mK": 1_200.0,    # Still plate structural conduction (1.2 mW)
+    "100mK": 18.0,       # Cold plate radiation & strut leak (18 µW)
+    "15mK": 1.2,         # MXC radiation shield & thermometry parasitic (1.2 µW)
 }
 
 
@@ -69,11 +85,17 @@ def compute_single_point_budget(
     profile = ARCHITECTURE_PROFILES[cryo_architecture]
     mux_factor = 1.0 / float(readout_mux)
 
+    load_50k = BASE_PARASITIC_LOAD_UW["50K"] + physical_qubits * (
+        profile["drive_50k_uw"] + profile["readout_50k_uw"] * mux_factor
+    )
     load_4k = BASE_PARASITIC_LOAD_UW["4K"] + physical_qubits * (
         profile["drive_4k_uw"] + profile["readout_4k_uw"] * mux_factor
     )
     load_800mk = BASE_PARASITIC_LOAD_UW["800mK"] + physical_qubits * (
         profile["drive_800mk_uw"] + profile["readout_800mk_uw"] * mux_factor
+    )
+    load_100mk = BASE_PARASITIC_LOAD_UW["100mK"] + physical_qubits * (
+        profile["drive_100mk_uw"] + profile["readout_100mk_uw"] * mux_factor
     )
     load_15mk = BASE_PARASITIC_LOAD_UW["15mK"] + physical_qubits * (
         profile["passive_15mk_uw"]
@@ -81,12 +103,16 @@ def compute_single_point_budget(
         + profile["readout_15mk_uw"] * mux_factor
     )
 
+    cap_50k = STAGE_CAPACITY_UW["50K"]
     cap_4k = STAGE_CAPACITY_UW["4K"]
     cap_800mk = STAGE_CAPACITY_UW["800mK"]
+    cap_100mk = STAGE_CAPACITY_UW["100mK"]
     cap_15mk = STAGE_CAPACITY_UW["15mK"]
 
+    util_50k = (load_50k / cap_50k) * 100.0
     util_4k = (load_4k / cap_4k) * 100.0
     util_800mk = (load_800mk / cap_800mk) * 100.0
+    util_100mk = (load_100mk / cap_100mk) * 100.0
     util_15mk = (load_15mk / cap_15mk) * 100.0
 
     # Mixing chamber cooling power scales approximately as Q_dot = alpha * T^2
@@ -149,6 +175,58 @@ def compute_single_point_budget(
                 "headroom_uw": round(cap_800mk - load_800mk, 2),
                 "utilization_pct": round(util_800mk, 2),
                 "status": _stage_status(util_800mk),
+            },
+            {
+                "stage": "15mK",
+                "label": "15mK Mixing Chamber (MXC)",
+                "temperature_k": 0.015,
+                "heat_load_uw": round(load_15mk, 3),
+                "cooling_capacity_uw": cap_15mk,
+                "headroom_uw": round(cap_15mk - load_15mk, 3),
+                "utilization_pct": round(util_15mk, 2),
+                "status": _stage_status(util_15mk),
+            },
+        ],
+        "five_stage_cascade": [
+            {
+                "stage": "50K",
+                "label": "50K PT1 Shield Flange",
+                "temperature_k": 50.0,
+                "heat_load_uw": round(load_50k, 2),
+                "cooling_capacity_uw": cap_50k,
+                "headroom_uw": round(cap_50k - load_50k, 2),
+                "utilization_pct": round(util_50k, 2),
+                "status": _stage_status(util_50k),
+            },
+            {
+                "stage": "4K",
+                "label": "4K Pulse-Tube Stage",
+                "temperature_k": 4.0,
+                "heat_load_uw": round(load_4k, 2),
+                "cooling_capacity_uw": cap_4k,
+                "headroom_uw": round(cap_4k - load_4k, 2),
+                "utilization_pct": round(util_4k, 2),
+                "status": _stage_status(util_4k),
+            },
+            {
+                "stage": "800mK",
+                "label": "800mK Still Stage",
+                "temperature_k": 0.8,
+                "heat_load_uw": round(load_800mk, 2),
+                "cooling_capacity_uw": cap_800mk,
+                "headroom_uw": round(cap_800mk - load_800mk, 2),
+                "utilization_pct": round(util_800mk, 2),
+                "status": _stage_status(util_800mk),
+            },
+            {
+                "stage": "100mK",
+                "label": "100mK Cold Plate",
+                "temperature_k": 0.1,
+                "heat_load_uw": round(load_100mk, 2),
+                "cooling_capacity_uw": cap_100mk,
+                "headroom_uw": round(cap_100mk - load_100mk, 2),
+                "utilization_pct": round(util_100mk, 2),
+                "status": _stage_status(util_100mk),
             },
             {
                 "stage": "15mK",
@@ -225,5 +303,6 @@ def compute_cryo_thermal_budget(
         "max_single_cryostat_qubits": current["max_single_cryostat_qubits"],
         "mxc_capacity_uw": STAGE_CAPACITY_UW["15mK"],
         "stages": current["stages"],
+        "five_stage_cascade": current["five_stage_cascade"],
         "scaling_curve": scaling_curve,
     }
