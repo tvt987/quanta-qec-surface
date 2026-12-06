@@ -7,6 +7,7 @@ import {
 } from '../engine/cryoChandelierScene';
 import type { DecodeLatticeResult } from '../engine/qecEngine';
 import type { QuantumActivityPhaseId } from '../engine/quantumActivityDirector';
+import { GUIDED_TOUR_STOPS, type GuidedTourStopSpec } from '../engine/quantumGuidedTour';
 import type { Dictionary } from '../i18n/translations';
 
 export type PauliFaultMode = 'X' | 'Z' | 'Y';
@@ -30,6 +31,15 @@ interface Props {
   activityAutoCycle: boolean;
   onSelectActivityPhase: (phase: QuantumActivityPhaseId) => void;
   onToggleActivityAutoCycle: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  tourActive: boolean;
+  tourStopIndex: number;
+  tourJumpToken: number;
+  onToggleTour: () => void;
+  onJumpTourStop: (stopIndex: number) => void;
+  onTourStopChange: (stopIndex: number, stop: GuidedTourStopSpec) => void;
+  onTourCancel: () => void;
   dict: Dictionary['stage'];
 }
 
@@ -74,6 +84,15 @@ const QuantumCryoStage3D: React.FC<Props> = ({
   activityAutoCycle,
   onSelectActivityPhase,
   onToggleActivityAutoCycle,
+  soundEnabled,
+  onToggleSound,
+  tourActive,
+  tourStopIndex,
+  tourJumpToken,
+  onToggleTour,
+  onJumpTourStop,
+  onTourStopChange,
+  onTourCancel,
   dict,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -85,6 +104,12 @@ const QuantumCryoStage3D: React.FC<Props> = ({
 
   const toggleCbRef = useRef(onToggleQubit);
   toggleCbRef.current = onToggleQubit;
+  const tourStopCbRef = useRef(onTourStopChange);
+  tourStopCbRef.current = onTourStopChange;
+  const tourCancelCbRef = useRef(onTourCancel);
+  tourCancelCbRef.current = onTourCancel;
+  const tourActiveRef = useRef(tourActive);
+  tourActiveRef.current = tourActive;
   const latestResultRef = useRef(result);
   latestResultRef.current = result;
   const latestDecoderRef = useRef(decoderActive);
@@ -119,6 +144,12 @@ const QuantumCryoStage3D: React.FC<Props> = ({
         },
         onQubitClick: (qid) => {
           toggleCbRef.current(qid);
+        },
+        onTourStopChange: (idx, stop) => {
+          tourStopCbRef.current(idx, stop);
+        },
+        onTourCancel: () => {
+          tourCancelCbRef.current();
         },
         onTelemetry: (metrics, cpuMs) => {
           if (!fpsPillRef.current) return;
@@ -181,10 +212,24 @@ const QuantumCryoStage3D: React.FC<Props> = ({
     dict,
   ]);
 
-  // Camera preset transition on discrete selection or reset
+  // Camera preset transition on discrete selection or reset (never overrides active Guided Tour)
   useEffect(() => {
+    if (tourActiveRef.current) return;
     ctrlRef.current?.setCameraPreset(cameraMode, result.distance);
   }, [cameraMode, result.distance, cameraResetToken]);
+
+  // Sync Guided Cinematic Camera Tour start / stop cleanly
+  useEffect(() => {
+    ctrlRef.current?.setGuidedTourActive(tourActive, tourStopIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourActive]);
+
+  // Explicit jump to a specific tour stop via stop pill click
+  useEffect(() => {
+    if (tourJumpToken <= 0) return;
+    ctrlRef.current?.jumpGuidedTourStop(tourStopIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourJumpToken]);
 
   const camLabels: Record<CryoCameraMode, string> = {
     hero: dict.camHero,
@@ -192,6 +237,14 @@ const QuantumCryoStage3D: React.FC<Props> = ({
     chandelier: dict.camChandelier,
     mxc: dict.camMxc,
   };
+
+  const tourStopTitles = [
+    dict.tourStop1,
+    dict.tourStop2,
+    dict.tourStop3,
+    dict.tourStop4,
+  ] as const;
+  const activeTourTitle = tourStopTitles[tourStopIndex] ?? tourStopTitles[0];
 
   const lightLabel = lightingMode === 'cryo-gold' ? dict.lightGold : dict.lightViolet;
   const cutLabel =
@@ -216,14 +269,14 @@ const QuantumCryoStage3D: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Top HUD Bar (ZERO per Rule 11!) */}
+      {/* Top HUD Bar (ZERO backdrop-filter per Rule 11!) */}
       <div className="stage-hud-top">
         <div className="stage-hud-group" role="group" aria-label="Camera Presets">
           {(['hero', 'macro', 'chandelier', 'mxc'] as const).map((m) => (
             <button
               key={m}
               type="button"
-              className={`hud-btn ${cameraMode === m ? 'active' : ''}`}
+              className={`hud-btn ${!tourActive && cameraMode === m ? 'active' : ''}`}
               onClick={() => onCameraModeChange(m)}
             >
               {camLabels[m]}
@@ -231,7 +284,66 @@ const QuantumCryoStage3D: React.FC<Props> = ({
           ))}
         </div>
 
-        <div className="stage-hud-group" role="group" aria-label="Lighting, Cutaway & Zoom">
+        <div className="stage-hud-group" role="group" aria-label="Tour, Audio, Lighting, Cutaway & Zoom">
+          <button
+            type="button"
+            className={`hud-btn hud-btn-icon ${tourActive ? 'active-cyan' : ''}`}
+            data-testid="guided-tour-btn"
+            onClick={onToggleTour}
+            aria-pressed={tourActive}
+            title={tourActive ? `${activeTourTitle} (${dict.tourExit})` : dict.tourStop1}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+              <polygon points="10,8.5 16.5,12 10,15.5" fill="currentColor" />
+            </svg>
+            <span>
+              {tourActive ? `${dict.tourActivePrefix} ${tourStopIndex + 1}/4` : dict.tourBtn}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`hud-btn hud-btn-icon ${soundEnabled ? 'active-emerald' : ''}`}
+            data-testid="quantum-audio-btn"
+            onClick={onToggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={dict.soundAria}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M11 5L6 9H3v6h3l5 4V5Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              {soundEnabled ? (
+                <>
+                  <path
+                    d="M15.5 8.5a5 5 0 0 1 0 7"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M18.5 6a8.5 8.5 0 0 1 0 12"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </>
+              ) : (
+                <path
+                  d="M16 9l5 6M21 9l-5 6"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              )}
+            </svg>
+            <span>{soundEnabled ? dict.soundOn : dict.soundOff}</span>
+          </button>
+
           <button
             type="button"
             className={`hud-btn ${lightingMode === 'quantum-violet' ? 'active-violet' : 'active-gold'}`}
@@ -292,6 +404,36 @@ const QuantumCryoStage3D: React.FC<Props> = ({
           </button>
         </div>
       </div>
+
+      {/* Guided Cinematic Tour Active Stop Pill (only rendered while Tour is ON!) */}
+      {tourActive && (
+        <div
+          className="stage-tour-banner"
+          role="region"
+          aria-label="Guided Cinematic Camera Tour"
+          data-testid="guided-tour-banner"
+        >
+          <span className="tour-step-badge">
+            {tourStopIndex + 1}/{GUIDED_TOUR_STOPS.length}
+          </span>
+          <span className="tour-step-title">{activeTourTitle}</span>
+          <div className="tour-stop-dots" role="group" aria-label="Select Tour Stop">
+            {GUIDED_TOUR_STOPS.map((stop, idx) => (
+              <button
+                key={stop.id}
+                type="button"
+                className={`tour-dot-btn ${tourStopIndex === idx ? 'active' : ''}`}
+                onClick={() => onJumpTourStop(idx)}
+                aria-label={tourStopTitles[idx]}
+                aria-pressed={tourStopIndex === idx}
+                title={tourStopTitles[idx]}
+              >
+                {stop.order}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Bottom HUD Dock: Compact Living Experiment Director Bar + Legend & FPS Strip */}
       <div className="stage-hud-bottom-dock">

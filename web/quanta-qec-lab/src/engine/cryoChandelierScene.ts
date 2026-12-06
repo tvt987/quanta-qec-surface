@@ -27,6 +27,17 @@ import {
   type QuantumActivityPhaseId,
   type QuantumDirectorState,
 } from './quantumActivityDirector';
+import {
+  advanceGuidedTourState,
+  createInitialGuidedTourState,
+  evaluateGuidedTourCamera,
+  getGuidedTourStopSpec,
+  jumpGuidedTourStop,
+  startGuidedTour,
+  stopGuidedTour,
+  type GuidedTourState,
+  type GuidedTourStopSpec,
+} from './quantumGuidedTour';
 
 export type CryoCameraMode = 'hero' | 'macro' | 'chandelier' | 'mxc';
 export type CryoLightingMode = 'cryo-gold' | 'quantum-violet';
@@ -54,6 +65,8 @@ export interface OrbitTarget {
   phi: number;
   radius: number;
   targetY: number;
+  targetX?: number;
+  targetZ?: number;
 }
 
 export function getStageCameraPreset(mode: CryoCameraMode, distance: number): OrbitTarget {
@@ -265,6 +278,8 @@ export interface CryoSceneCallbacks {
   readonly onQubitHover?: (info: { id: number; row: number; col: number } | null) => void;
   readonly onQubitClick?: (qubitId: number) => void;
   readonly onTelemetry?: (metrics: TvtStageMetrics, cpuFrameMs: number) => void;
+  readonly onTourStopChange?: (stopIndex: number, stop: GuidedTourStopSpec) => void;
+  readonly onTourCancel?: () => void;
 }
 
 export interface CryoSceneSyncState {
@@ -337,6 +352,11 @@ export class CryoChandelierSceneController {
   // Zero-allocation animation & interaction state
   private orbit: OrbitTarget;
   private targetOrbit: OrbitTarget;
+  private orbitTargetX = 0;
+  private orbitTargetZ = 0;
+  private targetOrbitX = 0;
+  private targetOrbitZ = 0;
+  private tourState: GuidedTourState = createInitialGuidedTourState();
   private activeLighting: CryoLightingMode | null = null;
   private activeCutaway: CryoCutawayMode = 'open';
   private motionPaused = false;
@@ -383,7 +403,7 @@ export class CryoChandelierSceneController {
     });
 
     const isSw = this.runtime.renderTier === 'balanced-swiftshader';
-    const shadowRes = isSw ? 512 : 2048;
+    const shadowRes = isSw ? 512 : 1024;
 
     // Dual pre-baked PMREM IBL environments (baked ONCE, dirty-checked on switch, 0 rebuild in rAF!)
     this.softboxPmrem = new AtelierSoftboxPMREM(this.runtime.renderer);
@@ -928,14 +948,51 @@ export class CryoChandelierSceneController {
   }
 
   public setCameraPreset(mode: CryoCameraMode, distance?: number): void {
+    if (this.tourState.active) {
+      this.tourState = stopGuidedTour(this.tourState);
+    }
     const preset = getStageCameraPreset(mode, distance ?? this.currentDistance);
     this.targetOrbit.theta = preset.theta;
     this.targetOrbit.phi = preset.phi;
     this.targetOrbit.radius = preset.radius;
     this.targetOrbit.targetY = preset.targetY;
+    this.targetOrbitX = preset.targetX ?? 0;
+    this.targetOrbitZ = preset.targetZ ?? 0;
+  }
+
+  public setGuidedTourActive(active: boolean, startIndex = 0): void {
+    if (this.disposed) return;
+    if (active) {
+      this.tourState = startGuidedTour(this.tourState, startIndex);
+      const pose = evaluateGuidedTourCamera(this.tourState, this.currentDistance);
+      this.targetOrbit.theta = pose.theta;
+      this.targetOrbit.phi = pose.phi;
+      this.targetOrbit.radius = pose.radius;
+      this.targetOrbit.targetY = pose.targetY;
+      this.targetOrbitX = pose.targetX;
+      this.targetOrbitZ = pose.targetZ;
+    } else if (this.tourState.active) {
+      this.tourState = stopGuidedTour(this.tourState);
+    }
+  }
+
+  public jumpGuidedTourStop(stopIndex: number): void {
+    if (this.disposed) return;
+    this.tourState = jumpGuidedTourStop(this.tourState, stopIndex);
+    const pose = evaluateGuidedTourCamera(this.tourState, this.currentDistance);
+    this.targetOrbit.theta = pose.theta;
+    this.targetOrbit.phi = pose.phi;
+    this.targetOrbit.radius = pose.radius;
+    this.targetOrbit.targetY = pose.targetY;
+    this.targetOrbitX = pose.targetX;
+    this.targetOrbitZ = pose.targetZ;
   }
 
   public adjustZoom(deltaFactor: number): void {
+    if (this.tourState.active) {
+      this.tourState = stopGuidedTour(this.tourState);
+      this.callbacks.onTourCancel?.();
+    }
     this.targetOrbit.radius = Math.max(
       4.2,
       Math.min(18.5, this.targetOrbit.radius * deltaFactor),
@@ -943,6 +1000,10 @@ export class CryoChandelierSceneController {
   }
 
   public resetCamera(mode: CryoCameraMode): void {
+    if (this.tourState.active) {
+      this.tourState = stopGuidedTour(this.tourState);
+      this.callbacks.onTourCancel?.();
+    }
     this.setCameraPreset(mode, this.currentDistance);
   }
 
@@ -1007,6 +1068,8 @@ export class CryoChandelierSceneController {
       this.targetOrbit.phi = 0.86;
       this.targetOrbit.radius = 7.4;
       this.targetOrbit.targetY = 0.65;
+      this.targetOrbitX = 0;
+      this.targetOrbitZ = 0;
     } else {
       // Full upper radiation shield sleeve engaged around 50K->15mK chandelier
       this.cutawayShieldMesh.visible = true;
@@ -1263,11 +1326,11 @@ export class CryoChandelierSceneController {
   private updateCameraFromOrbit(): void {
     const sinPhi = Math.sin(this.orbit.phi);
     this.camera.position.set(
-      this.orbit.radius * sinPhi * Math.sin(this.orbit.theta),
+      this.orbitTargetX + this.orbit.radius * sinPhi * Math.sin(this.orbit.theta),
       this.orbit.targetY + this.orbit.radius * Math.cos(this.orbit.phi),
-      this.orbit.radius * sinPhi * Math.cos(this.orbit.theta),
+      this.orbitTargetZ + this.orbit.radius * sinPhi * Math.cos(this.orbit.theta),
     );
-    this.camera.lookAt(0, this.orbit.targetY, 0);
+    this.camera.lookAt(this.orbitTargetX, this.orbit.targetY, this.orbitTargetZ);
   }
 
   private onFrame(dt: number, _elapsedSec: number, _scratch: StageScratchPool): void {
@@ -1275,11 +1338,32 @@ export class CryoChandelierSceneController {
       this.simTime += dt;
     }
 
-    // Framerate-independent damped camera interpolation
-    this.orbit.theta = dampValue(this.orbit.theta, this.targetOrbit.theta, 7.5, dt);
-    this.orbit.phi = dampValue(this.orbit.phi, this.targetOrbit.phi, 7.5, dt);
-    this.orbit.radius = dampValue(this.orbit.radius, this.targetOrbit.radius, 7.5, dt);
-    this.orbit.targetY = dampValue(this.orbit.targetY, this.targetOrbit.targetY, 7.5, dt);
+    if (this.tourState.active) {
+      const stepped = advanceGuidedTourState(this.tourState, dt, this.motionPaused);
+      this.tourState = stepped.state;
+      const pose = evaluateGuidedTourCamera(this.tourState, this.currentDistance);
+      this.targetOrbit.theta = pose.theta;
+      this.targetOrbit.phi = pose.phi;
+      this.targetOrbit.radius = pose.radius;
+      this.targetOrbit.targetY = pose.targetY;
+      this.targetOrbitX = pose.targetX;
+      this.targetOrbitZ = pose.targetZ;
+      if (stepped.stopChanged) {
+        this.callbacks.onTourStopChange?.(
+          this.tourState.stopIndex,
+          getGuidedTourStopSpec(this.tourState.stopIndex),
+        );
+      }
+    }
+
+    // Framerate-independent damped camera interpolation (silky dolly glide during Guided Tour)
+    const camDamp = this.tourState.active ? 4.2 : 7.5;
+    this.orbit.theta = dampValue(this.orbit.theta, this.targetOrbit.theta, camDamp, dt);
+    this.orbit.phi = dampValue(this.orbit.phi, this.targetOrbit.phi, camDamp, dt);
+    this.orbit.radius = dampValue(this.orbit.radius, this.targetOrbit.radius, camDamp, dt);
+    this.orbit.targetY = dampValue(this.orbit.targetY, this.targetOrbit.targetY, camDamp, dt);
+    this.orbitTargetX = dampValue(this.orbitTargetX, this.targetOrbitX, camDamp, dt);
+    this.orbitTargetZ = dampValue(this.orbitTargetZ, this.targetOrbitZ, camDamp, dt);
     this.updateCameraFromOrbit();
 
     // Update smooth section cutaway & live custom shader uniforms (zero allocations!)
@@ -1321,6 +1405,10 @@ export class CryoChandelierSceneController {
         this.dragDist += Math.hypot(dx, dy);
         this.lastPtrX = e.clientX;
         this.lastPtrY = e.clientY;
+        if (this.tourState.active && this.dragDist > 4) {
+          this.tourState = stopGuidedTour(this.tourState);
+          this.callbacks.onTourCancel?.();
+        }
         this.targetOrbit.theta -= dx * 0.0075;
         this.targetOrbit.phi = Math.max(0.14, Math.min(1.46, this.targetOrbit.phi - dy * 0.0065));
         return;

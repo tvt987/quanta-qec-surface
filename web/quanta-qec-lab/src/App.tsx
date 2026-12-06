@@ -1,4 +1,14 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  startTransition,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   SUPPORTED_DISTANCES,
   computeTransmonDecoherenceFidelity,
@@ -17,6 +27,11 @@ import {
   getQuantumPhaseSpec,
   type QuantumActivityPhaseId,
 } from './engine/quantumActivityDirector';
+import {
+  getGuidedTourStopSpec,
+  type GuidedTourStopSpec,
+} from './engine/quantumGuidedTour';
+import { QuantumAudioFoley } from './engines/quantumAudioFoley';
 import { resolveStudioShortcut } from './engine/wave9Runtime';
 import { TRANSLATIONS, type Lang } from './i18n/translations';
 import QuantumCryoStage3D, { type PauliFaultMode } from './components/QuantumCryoStage3D';
@@ -45,23 +60,48 @@ const App: React.FC = () => {
   const [cameraResetToken, setCameraResetToken] = useState<number>(0);
   const [activityPhase, setActivityPhase] = useState<QuantumActivityPhaseId>('cryo-cool');
   const [activityAutoCycle, setActivityAutoCycle] = useState<boolean>(true);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const [tourActive, setTourActive] = useState<boolean>(false);
+  const [tourStopIndex, setTourStopIndex] = useState<number>(0);
+  const [tourJumpToken, setTourJumpToken] = useState<number>(0);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [docsOpen, setDocsOpen] = useState<boolean>(false);
   const [workbenchMounted, setWorkbenchMounted] = useState<boolean>(false);
+  const audioFoleyRef = useRef<QuantumAudioFoley | null>(null);
+
+  // Cleanly dispose opt-in procedural Web Audio Foley on unmount
+  useEffect(() => {
+    return () => {
+      audioFoleyRef.current?.dispose();
+      audioFoleyRef.current = null;
+    };
+  }, []);
+
+  // Auto-silence procedural Web Audio whenever Engineering Docs drawer is open
+  useEffect(() => {
+    audioFoleyRef.current?.setExternalPaused(docsOpen);
+  }, [docsOpen]);
+
+  // Trigger crystalline phase chimes when activity phase advances (no-op while muted)
+  useEffect(() => {
+    audioFoleyRef.current?.setActivePhase(activityPhase, true);
+  }, [activityPhase]);
 
   // Wave 18 Living Quantum Lab Activity Auto-Cycle (discrete phase transition, ZERO per-frame React renders!)
   useEffect(() => {
-    if (!activityAutoCycle || motionPaused) return;
+    if (!activityAutoCycle || motionPaused || tourActive) return;
     const spec = getQuantumPhaseSpec(activityPhase);
     const timerId = window.setTimeout(() => {
       setActivityPhase((prev) => getNextQuantumPhase(prev, 1));
     }, Math.round(spec.durationSec * 1000));
     return () => window.clearTimeout(timerId);
-  }, [activityAutoCycle, motionPaused, activityPhase]);
+  }, [activityAutoCycle, motionPaused, tourActive, activityPhase]);
 
   // Defer below-the-fold lazy workbench-deep chunk until after initial hero WebGL2 paint (<= 4 T=0 JS chunks)
   useEffect(() => {
-    const timerId = window.setTimeout(() => setWorkbenchMounted(true), 180);
+    const timerId = window.setTimeout(() => {
+      startTransition(() => setWorkbenchMounted(true));
+    }, 220);
     return () => window.clearTimeout(timerId);
   }, []);
 
@@ -87,11 +127,12 @@ const App: React.FC = () => {
       const action = resolveStudioShortcut(e);
       if (!action) return;
       if (action.type === 'tab') {
-        setActiveModule(modList[action.index]);
+        startTransition(() => setActiveModule(modList[action.index]));
       } else if (action.type === 'togglePause') {
         e.preventDefault();
         setMotionPaused((prev) => !prev);
       } else if (action.type === 'resetCamera') {
+        setTourActive(false);
         setCameraMode('hero');
         setCameraResetToken((prev) => prev + 1);
       } else if (action.type === 'toggleLang') {
@@ -106,32 +147,39 @@ const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [docsOpen]);
 
+  // Wave 19A: Defer non-urgent physical error rate / distance / MWPM decoder recomputations (<16ms INP)
+  const deferredDistance = useDeferredValue(distance);
+  const deferredPhysicalErrorRate = useDeferredValue(physicalErrorRate);
+  const deferredSeed = useDeferredValue(seed);
+  const deferredManualErrors = useDeferredValue(manualErrors);
+  const deferredPhysicalQubits = useDeferredValue(physicalQubits);
+
   const decodeResult = useMemo(() => {
-    if (manualErrors !== null) {
+    if (deferredManualErrors !== null) {
       return decodeSurfaceCode({
-        distance,
-        physicalErrorRate,
-        seed,
-        injectedXErrors: manualErrors.x,
-        injectedZErrors: manualErrors.z,
+        distance: deferredDistance,
+        physicalErrorRate: deferredPhysicalErrorRate,
+        seed: deferredSeed,
+        injectedXErrors: deferredManualErrors.x,
+        injectedZErrors: deferredManualErrors.z,
       });
     }
     return decodeSurfaceCode({
-      distance,
-      physicalErrorRate,
-      seed,
+      distance: deferredDistance,
+      physicalErrorRate: deferredPhysicalErrorRate,
+      seed: deferredSeed,
     });
-  }, [distance, physicalErrorRate, seed, manualErrors]);
+  }, [deferredDistance, deferredPhysicalErrorRate, deferredSeed, deferredManualErrors]);
 
   const cryoBudget = useMemo(
     () =>
       computeCryoThermalBudget({
-        physicalQubits,
-        codeDistance: distance,
+        physicalQubits: deferredPhysicalQubits,
+        codeDistance: deferredDistance,
         readoutMux,
         cryoArchitecture,
       }),
-    [physicalQubits, distance, readoutMux, cryoArchitecture],
+    [deferredPhysicalQubits, deferredDistance, readoutMux, cryoArchitecture],
   );
 
   const decohSummary = useMemo(
@@ -148,17 +196,22 @@ const App: React.FC = () => {
 
   const handleDistanceChange = (nextD: CodeDistance) => {
     setDistance(nextD);
-    setManualErrors(null);
-    const nextSeed = findNextNoisySeed(nextD, physicalErrorRate, 1, 2);
-    setSeed(nextSeed);
-    setDecoderActive(true);
+    startTransition(() => {
+      setManualErrors(null);
+      const nextSeed = findNextNoisySeed(nextD, physicalErrorRate, 1, 2);
+      setSeed(nextSeed);
+      setDecoderActive(true);
+    });
+    audioFoleyRef.current?.triggerChime('mwpm-correct', 0.72);
   };
 
   const handleNoiseRateChange = (nextP: number) => {
     setPhysicalErrorRate(nextP);
     if (manualErrors === null) {
-      const nextSeed = findNextNoisySeed(distance, nextP, seed, 2);
-      setSeed(nextSeed);
+      startTransition(() => {
+        const nextSeed = findNextNoisySeed(distance, nextP, seed, 2);
+        setSeed(nextSeed);
+      });
     }
   };
 
@@ -185,33 +238,50 @@ const App: React.FC = () => {
         if (!baseZ.includes(qubitId)) baseZ.push(qubitId);
       }
     }
-    setManualErrors({ x: baseX, z: baseZ });
-    setDecoderActive(false);
+    startTransition(() => {
+      setManualErrors({ x: baseX, z: baseZ });
+      setDecoderActive(false);
+    });
+    audioFoleyRef.current?.triggerChime('qubit-fault', 0.74);
   };
 
   const handleInjectNoise = () => {
-    setManualErrors(null);
-    const nextSeed = findNextNoisySeed(distance, physicalErrorRate, seed, 2);
-    setSeed(nextSeed);
-    setDecoderActive(false);
+    startTransition(() => {
+      setManualErrors(null);
+      const nextSeed = findNextNoisySeed(distance, physicalErrorRate, seed, 2);
+      setSeed(nextSeed);
+      setDecoderActive(false);
+    });
+    audioFoleyRef.current?.triggerChime('qubit-fault', 0.8);
+  };
+
+  const handleRunDecoder = () => {
+    startTransition(() => {
+      setDecoderActive(true);
+    });
+    audioFoleyRef.current?.triggerChime('mwpm-correct', 0.9);
   };
 
   const handleStepSeed = () => {
-    setManualErrors(null);
-    setSeed((prev) => prev + 1);
-    setDecoderActive(false);
+    startTransition(() => {
+      setManualErrors(null);
+      setSeed((prev) => prev + 1);
+      setDecoderActive(false);
+    });
   };
 
   const handleClearLattice = () => {
-    setManualErrors({ x: [], z: [] });
-    setDecoderActive(false);
+    startTransition(() => {
+      setManualErrors({ x: [], z: [] });
+      setDecoderActive(false);
+    });
   };
 
   const handleSelectActivityPhase = (phase: QuantumActivityPhaseId) => {
     setActivityPhase(phase);
     setActivityAutoCycle(false);
     if (phase === 'mwpm-decode' || phase === 'logical-lock') {
-      setDecoderActive(true);
+      startTransition(() => setDecoderActive(true));
     }
   };
 
@@ -219,12 +289,70 @@ const App: React.FC = () => {
     setActivityAutoCycle((prev) => !prev);
   };
 
+  const handleCameraModeChange = (mode: CryoCameraMode) => {
+    setTourActive(false);
+    setCameraMode(mode);
+  };
+
+  const handleToggleSound = useCallback(() => {
+    if (!audioFoleyRef.current) {
+      audioFoleyRef.current = new QuantumAudioFoley();
+      audioFoleyRef.current.setExternalPaused(docsOpen);
+      audioFoleyRef.current.setActivePhase(activityPhase, false);
+    }
+    const nextEnabled = audioFoleyRef.current.toggle();
+    setSoundEnabled(nextEnabled);
+  }, [activityPhase, docsOpen]);
+
+  const handleToggleTour = useCallback(() => {
+    setTourActive((prev) => {
+      const next = !prev;
+      if (next) {
+        const stop0 = getGuidedTourStopSpec(0);
+        setTourStopIndex(0);
+        setActivityAutoCycle(false);
+        setActivityPhase(stop0.linkedPhase);
+        audioFoleyRef.current?.triggerChime('tour-stop', 0.78);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleJumpTourStop = useCallback((idx: number) => {
+    const spec = getGuidedTourStopSpec(idx);
+    setTourActive(true);
+    setTourStopIndex(idx);
+    setTourJumpToken((n) => n + 1);
+    setActivityAutoCycle(false);
+    setActivityPhase(spec.linkedPhase);
+    if (spec.linkedPhase === 'mwpm-decode' || spec.linkedPhase === 'logical-lock') {
+      startTransition(() => setDecoderActive(true));
+    }
+    audioFoleyRef.current?.triggerChime('tour-stop', 0.78);
+  }, []);
+
+  const handleTourStopChange = useCallback((idx: number, stop: GuidedTourStopSpec) => {
+    setTourStopIndex(idx);
+    setActivityPhase(stop.linkedPhase);
+    if (stop.linkedPhase === 'mwpm-decode' || stop.linkedPhase === 'logical-lock') {
+      startTransition(() => setDecoderActive(true));
+    }
+    audioFoleyRef.current?.triggerChime('tour-stop', 0.74);
+  }, []);
+
+  const handleTourCancel = useCallback(() => {
+    setTourActive(false);
+  }, []);
+
   const handleLoadReplaySeed = (nextSeed: number, nextD: CodeDistance, nextP: number) => {
+    setTourActive(false);
     setDistance(nextD);
     setPhysicalErrorRate(nextP);
-    setManualErrors(null);
-    setSeed(nextSeed);
-    setDecoderActive(true);
+    startTransition(() => {
+      setManualErrors(null);
+      setSeed(nextSeed);
+      setDecoderActive(true);
+    });
     setCameraMode('macro');
   };
 
@@ -371,7 +499,7 @@ const App: React.FC = () => {
               result={decodeResult}
               decoderActive={decoderActive}
               cameraMode={cameraMode}
-              onCameraModeChange={setCameraMode}
+              onCameraModeChange={handleCameraModeChange}
               lightingMode={lightingMode}
               onLightingModeChange={setLightingMode}
               cutawayMode={cutawayMode}
@@ -386,6 +514,15 @@ const App: React.FC = () => {
               activityAutoCycle={activityAutoCycle}
               onSelectActivityPhase={handleSelectActivityPhase}
               onToggleActivityAutoCycle={handleToggleActivityAutoCycle}
+              soundEnabled={soundEnabled}
+              onToggleSound={handleToggleSound}
+              tourActive={tourActive}
+              tourStopIndex={tourStopIndex}
+              tourJumpToken={tourJumpToken}
+              onToggleTour={handleToggleTour}
+              onJumpTourStop={handleJumpTourStop}
+              onTourStopChange={handleTourStopChange}
+              onTourCancel={handleTourCancel}
               dict={dict.stage}
             />
           </div>
@@ -431,7 +568,7 @@ const App: React.FC = () => {
               <button type="button" className="btn btn-magenta" onClick={handleInjectNoise}>
                 {dict.rail.injectNoise}
               </button>
-              <button type="button" className="btn btn-emerald" onClick={() => setDecoderActive(true)}>
+              <button type="button" className="btn btn-emerald" onClick={handleRunDecoder}>
                 {dict.rail.runDecoder}
               </button>
               <button type="button" className="btn btn-ghost" onClick={handleClearLattice}>
@@ -571,7 +708,7 @@ const App: React.FC = () => {
           <Suspense fallback={<div className="skeleton-panel">{dict.loadingModule}</div>}>
             <DeepWorkbench
               activeModule={activeModule}
-              onModuleChange={setActiveModule}
+              onModuleChange={(mod) => startTransition(() => setActiveModule(mod))}
               distance={distance}
               onDistanceChange={handleDistanceChange}
               physicalErrorRate={physicalErrorRate}

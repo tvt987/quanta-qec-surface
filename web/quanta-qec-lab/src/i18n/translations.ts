@@ -44,6 +44,16 @@ export interface Dictionary {
     captionPulse: string;
     captionDecode: string;
     captionLock: string;
+    soundOff: string;
+    soundOn: string;
+    soundAria: string;
+    tourBtn: string;
+    tourActivePrefix: string;
+    tourExit: string;
+    tourStop1: string;
+    tourStop2: string;
+    tourStop3: string;
+    tourStop4: string;
   };
   rail: {
     heading: string;
@@ -235,6 +245,16 @@ export const TRANSLATIONS: Record<Lang, Dictionary> = {
       captionPulse: '5.24 GHz RF pulses racing down coax looms',
       captionDecode: 'Amber syndromes detected; MWPM arcs snapping',
       captionLock: '0 residual defects; emerald lock halo verified',
+      soundOff: 'Sound: OFF',
+      soundOn: 'Sound: ON',
+      soundAria: 'Toggle Quantum Cryostat Procedural Audio Foley',
+      tourBtn: 'Tour',
+      tourActivePrefix: 'Tour',
+      tourExit: 'Exit Tour',
+      tourStop1: 'Gold Dilution Refrigerator Chandelier',
+      tourStop2: 'Quantum Cryo Physicist & Control Desk',
+      tourStop3: '15mK Surface Code Qubit Lattice',
+      tourStop4: 'MWPM Error-Correction Core',
     },
     rail: {
       heading: 'QPU FAULT & MWPM CONTROL',
@@ -424,6 +444,16 @@ export const TRANSLATIONS: Record<Lang, Dictionary> = {
       captionPulse: 'Xung vi sóng 5.24 GHz truyền dọc cáp đồng trục',
       captionDecode: 'Hội chứng hổ phách lóe sáng; cung MWPM khôi phục',
       captionLock: '0 hội chứng dư; vòng khóa lục bảo đã xác thực',
+      soundOff: 'Âm: TẮT',
+      soundOn: 'Âm: BẬT',
+      soundAria: 'Bật tắt âm thanh mô phỏng tủ lạnh lượng tử 15mK',
+      tourBtn: 'Tham Quan',
+      tourActivePrefix: 'Tour',
+      tourExit: 'Thoát Tour',
+      tourStop1: 'Đèn Chùm Tủ Lạnh Pha Loãng Vàng 5 Tầng',
+      tourStop2: 'Nhà Vật Lý Siêu Lạnh & Bàn Điều Khiển',
+      tourStop3: 'Lưới Qubit Mã Bề Mặt 15mK',
+      tourStop4: 'Lõi Sửa Lỗi Lượng Tử MWPM',
     },
     rail: {
       heading: 'ĐIỀU KHIỂN LỖI & GIẢI MÃ',
