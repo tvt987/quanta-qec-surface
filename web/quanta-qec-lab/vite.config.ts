@@ -4,6 +4,9 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+  },
   build: {
     target: 'es2022',
     sourcemap: false,
@@ -24,6 +27,8 @@ export default defineConfig({
           if (
             n.includes('/src/graphics/') ||
             n.includes('/src/engine/cryoChandelierScene') ||
+            n.includes('/src/engine/livingQuantumActors') ||
+            n.includes('/src/engine/quantumActivityDirector') ||
             n.includes('/src/components/QuantumCryoStage3D')
           ) {
             return 'graphics-aaa';

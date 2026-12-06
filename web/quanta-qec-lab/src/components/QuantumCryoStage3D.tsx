@@ -6,6 +6,7 @@ import {
   type CryoLightingMode,
 } from '../engine/cryoChandelierScene';
 import type { DecodeLatticeResult } from '../engine/qecEngine';
+import type { QuantumActivityPhaseId } from '../engine/quantumActivityDirector';
 import type { Dictionary } from '../i18n/translations';
 
 export type PauliFaultMode = 'X' | 'Z' | 'Y';
@@ -25,6 +26,10 @@ interface Props {
   motionPaused: boolean;
   onToggleMotionPaused: () => void;
   cameraResetToken: number;
+  activityPhase: QuantumActivityPhaseId;
+  activityAutoCycle: boolean;
+  onSelectActivityPhase: (phase: QuantumActivityPhaseId) => void;
+  onToggleActivityAutoCycle: () => void;
   dict: Dictionary['stage'];
 }
 
@@ -65,6 +70,10 @@ const QuantumCryoStage3D: React.FC<Props> = ({
   motionPaused,
   onToggleMotionPaused,
   cameraResetToken,
+  activityPhase,
+  activityAutoCycle,
+  onSelectActivityPhase,
+  onToggleActivityAutoCycle,
   dict,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -142,6 +151,8 @@ const QuantumCryoStage3D: React.FC<Props> = ({
       cutawayMode,
       thermalUtilization,
       motionPaused,
+      activityPhase,
+      activityAutoCycle,
     });
 
     if (hoverPillRef.current) {
@@ -156,7 +167,19 @@ const QuantumCryoStage3D: React.FC<Props> = ({
         hoverPillRef.current.textContent = `[[${result.counts.dataQubits},1,${result.distance}]] | ${result.counts.syndromeDefectCount} ${dict.defectsUnit} | ${dict.clickPrompt}: Pauli-${clickFaultMode}`;
       }
     }
-  }, [result, decoderActive, lightingMode, cutawayMode, thermalUtilization, motionPaused, clickFaultMode, cameraMode, dict]);
+  }, [
+    result,
+    decoderActive,
+    lightingMode,
+    cutawayMode,
+    thermalUtilization,
+    motionPaused,
+    clickFaultMode,
+    cameraMode,
+    activityPhase,
+    activityAutoCycle,
+    dict,
+  ]);
 
   // Camera preset transition on discrete selection or reset
   useEffect(() => {
@@ -270,41 +293,95 @@ const QuantumCryoStage3D: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Bottom HUD Strip: Legend + Live Dynamic Callout + Rule 3 Clamped FPS Pill */}
-      <div className="stage-hud-bottom">
-        <div className="stage-legend-bar">
-          <span className="legend-chip">
-            <span className="swatch" style={{ background: '#38bdf8' }} />
-            {dict.legendData}
+      {/* Bottom HUD Dock: Compact Living Experiment Director Bar + Legend & FPS Strip */}
+      <div className="stage-hud-bottom-dock">
+        <div
+          className="living-director-bar"
+          role="group"
+          aria-label="Quantum Lab Living Experiment Director"
+        >
+          <span className="living-badge">
+            <span className="living-live-dot" aria-hidden="true" />
+            {dict.livingBadge}
           </span>
-          <span className="legend-chip">
-            <span className="swatch" style={{ background: '#7c6df6' }} />
-            {dict.legendXStab}
-          </span>
-          <span className="legend-chip">
-            <span className="swatch" style={{ background: '#14b8a6' }} />
-            {dict.legendZStab}
-          </span>
-          <span className="legend-chip">
-            <span className="swatch" style={{ background: '#f43f5e' }} />
-            {dict.legendFault}
-          </span>
-          <span className="legend-chip">
-            <span className="swatch" style={{ background: '#10b981' }} />
-            {dict.legendMwpm}
+
+          <div className="living-phase-list">
+            {(
+              [
+                ['cryo-cool', dict.phaseCool, '#38bdf8', 'active-cyan'],
+                ['microwave-pulse', dict.phasePulse, '#8b7cf6', 'active-violet'],
+                ['mwpm-decode', dict.phaseDecode, '#f59e0b', 'active-amber'],
+                ['logical-lock', dict.phaseLock, '#10b981', 'active-emerald'],
+              ] as const
+            ).map(([phaseId, label, dotColor, activeCls]) => (
+              <button
+                key={phaseId}
+                type="button"
+                className={`living-phase-btn ${activityPhase === phaseId ? activeCls : ''}`}
+                onClick={() => onSelectActivityPhase(phaseId)}
+                aria-pressed={activityPhase === phaseId}
+              >
+                <span className="living-dot" style={{ background: dotColor }} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className={`living-auto-btn ${activityAutoCycle ? 'active' : ''}`}
+            onClick={onToggleActivityAutoCycle}
+            aria-pressed={activityAutoCycle}
+          >
+            {activityAutoCycle ? dict.autoCycleOn : dict.autoCycleOff}
+          </button>
+
+          <span className="living-caption" data-testid="living-phase-caption">
+            {activityPhase === 'cryo-cool'
+              ? dict.captionCool
+              : activityPhase === 'microwave-pulse'
+                ? dict.captionPulse
+                : activityPhase === 'mwpm-decode'
+                  ? dict.captionDecode
+                  : dict.captionLock}
           </span>
         </div>
 
-        <div className="stage-status-group">
-          <span className="hud-status-pill" data-testid="stage-mode-status">
-            {camLabels[cameraMode]} | {lightLabel} | {cutLabel}
-          </span>
-          <span ref={hoverPillRef} className="hud-callout-pill">
-            [[{result.counts.dataQubits},1,{result.distance}]] | {result.counts.syndromeDefectCount} {dict.defectsUnit} | {dict.clickPrompt}: Pauli-{clickFaultMode}
-          </span>
-          <span ref={fpsPillRef} className="hud-fps-pill">
-            60 FPS · 2.0ms | WEBGL2
-          </span>
+        <div className="stage-hud-bottom">
+          <div className="stage-legend-bar">
+            <span className="legend-chip">
+              <span className="swatch" style={{ background: '#38bdf8' }} />
+              {dict.legendData}
+            </span>
+            <span className="legend-chip">
+              <span className="swatch" style={{ background: '#7c6df6' }} />
+              {dict.legendXStab}
+            </span>
+            <span className="legend-chip">
+              <span className="swatch" style={{ background: '#14b8a6' }} />
+              {dict.legendZStab}
+            </span>
+            <span className="legend-chip">
+              <span className="swatch" style={{ background: '#f43f5e' }} />
+              {dict.legendFault}
+            </span>
+            <span className="legend-chip">
+              <span className="swatch" style={{ background: '#10b981' }} />
+              {dict.legendMwpm}
+            </span>
+          </div>
+
+          <div className="stage-status-group">
+            <span className="hud-status-pill" data-testid="stage-mode-status">
+              {camLabels[cameraMode]} | {lightLabel} | {cutLabel}
+            </span>
+            <span ref={hoverPillRef} className="hud-callout-pill">
+              [[{result.counts.dataQubits},1,{result.distance}]] | {result.counts.syndromeDefectCount} {dict.defectsUnit} | {dict.clickPrompt}: Pauli-{clickFaultMode}
+            </span>
+            <span ref={fpsPillRef} className="hud-fps-pill">
+              60 FPS · 2.0ms | WEBGL2
+            </span>
+          </div>
         </div>
       </div>
     </div>

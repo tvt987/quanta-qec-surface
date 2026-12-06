@@ -33,6 +33,17 @@ export interface Dictionary {
     defectsUnit: string;
     clickPrompt: string;
     webglFallback: string;
+    livingBadge: string;
+    phaseCool: string;
+    phasePulse: string;
+    phaseDecode: string;
+    phaseLock: string;
+    autoCycleOn: string;
+    autoCycleOff: string;
+    captionCool: string;
+    captionPulse: string;
+    captionDecode: string;
+    captionLock: string;
   };
   rail: {
     heading: string;
@@ -213,6 +224,17 @@ export const TRANSLATIONS: Record<Lang, Dictionary> = {
       defectsUnit: 'defects',
       clickPrompt: 'Click',
       webglFallback: 'WebGL2 renderer unavailable on this device.',
+      livingBadge: 'LIVE LAB',
+      phaseCool: '15 mK Cool',
+      phasePulse: 'Microwave Pulse',
+      phaseDecode: 'MWPM Decode',
+      phaseLock: 'Logical Lock',
+      autoCycleOn: 'Auto: On',
+      autoCycleOff: 'Auto: Off',
+      captionCool: 'He-3 frost settling across 5 stages at 15.0 mK',
+      captionPulse: '5.24 GHz RF pulses racing down coax looms',
+      captionDecode: 'Amber syndromes detected; MWPM arcs snapping',
+      captionLock: '0 residual defects; emerald lock halo verified',
     },
     rail: {
       heading: 'QPU FAULT & MWPM CONTROL',
@@ -391,6 +413,17 @@ export const TRANSLATIONS: Record<Lang, Dictionary> = {
       defectsUnit: 'hội chứng',
       clickPrompt: 'Nhấn',
       webglFallback: 'Thiết bị không hỗ trợ WebGL2.',
+      livingBadge: 'THÍ NGHIỆM',
+      phaseCool: 'Làm Lạnh 15 mK',
+      phasePulse: 'Xung Vi Sóng Qubit',
+      phaseDecode: 'Giải Mã Lỗi Bề Mặt',
+      phaseLock: 'Khóa Qubit Logic',
+      autoCycleOn: 'Tự Động: Bật',
+      autoCycleOff: 'Tự Động: Tắt',
+      captionCool: 'Sương Heli-3 ổn định 5 tầng lạnh tại 15.0 mK',
+      captionPulse: 'Xung vi sóng 5.24 GHz truyền dọc cáp đồng trục',
+      captionDecode: 'Hội chứng hổ phách lóe sáng; cung MWPM khôi phục',
+      captionLock: '0 hội chứng dư; vòng khóa lục bảo đã xác thực',
     },
     rail: {
       heading: 'ĐIỀU KHIỂN LỖI & GIẢI MÃ',

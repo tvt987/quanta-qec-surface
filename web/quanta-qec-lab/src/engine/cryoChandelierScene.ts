@@ -19,6 +19,14 @@ import {
   type TvtStageMetrics,
 } from '../graphics';
 import type { DecodeLatticeResult } from './qecEngine';
+import { LivingQuantumActors } from './livingQuantumActors';
+import {
+  createInitialDirectorState,
+  evaluateQuantumChoreography,
+  selectDirectorPhase,
+  type QuantumActivityPhaseId,
+  type QuantumDirectorState,
+} from './quantumActivityDirector';
 
 export type CryoCameraMode = 'hero' | 'macro' | 'chandelier' | 'mxc';
 export type CryoLightingMode = 'cryo-gold' | 'quantum-violet';
@@ -59,8 +67,8 @@ export function getStageCameraPreset(mode: CryoCameraMode, distance: number): Or
   if (mode === 'mxc') {
     return { theta: -0.70, phi: 1.10, radius: 6.75, targetY: 0.85 };
   }
-  // Default 'hero' Cryo-Chip Hero framing: complete 5-stage gold chandelier + sapphire transmon QPU cleanly framed beneath HUD
-  return { theta: 0.60, phi: 1.09, radius: 12.6 * dScale, targetY: 2.26 };
+  // Default 'hero' Cryo-Chip Hero framing: complete 5-stage gold chandelier + sapphire QPU + Cryo Desk & Physicist
+  return { theta: 0.54, phi: 1.12, radius: 14.5 * dScale, targetY: 1.94 };
 }
 
 export function computeLatticeSpacing(distance: number): number {
@@ -267,6 +275,8 @@ export interface CryoSceneSyncState {
   readonly cutawayMode: CryoCutawayMode;
   readonly thermalUtilization: number; // 0..1.5
   readonly motionPaused: boolean;
+  readonly activityPhase?: QuantumActivityPhaseId;
+  readonly activityAutoCycle?: boolean;
 }
 
 const MAX_DATA_QUBITS = 121;
@@ -322,6 +332,7 @@ export class CryoChandelierSceneController {
   private readonly couplerBusAttr: THREE.BufferAttribute;
   private readonly sapphireDieMesh: THREE.Mesh;
   private readonly cutawayShieldMesh: THREE.Mesh;
+  private readonly livingActors: LivingQuantumActors;
 
   // Zero-allocation animation & interaction state
   private orbit: OrbitTarget;
@@ -331,6 +342,7 @@ export class CryoChandelierSceneController {
   private motionPaused = false;
   private simTime = 0;
   private currentDistance = 5;
+  private directorState: QuantumDirectorState = createInitialDirectorState('cryo-cool', true);
   private activeQubitCount = 25;
   private activeQubitMeta: Array<{ id: number; row: number; col: number }> = [];
   private activeBeacons: ActiveBeaconMeta[] = [];
@@ -386,11 +398,11 @@ export class CryoChandelierSceneController {
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.keyLight.shadow.camera.near = 1;
-    this.keyLight.shadow.camera.far = 28;
-    this.keyLight.shadow.camera.left = -6.5;
-    this.keyLight.shadow.camera.right = 6.5;
-    this.keyLight.shadow.camera.top = 7.5;
-    this.keyLight.shadow.camera.bottom = -4.5;
+    this.keyLight.shadow.camera.far = 32;
+    this.keyLight.shadow.camera.left = -8.0;
+    this.keyLight.shadow.camera.right = 8.0;
+    this.keyLight.shadow.camera.top = 7.8;
+    this.keyLight.shadow.camera.bottom = -4.8;
     this.keyLight.shadow.bias = -0.0005;
     this.scene.add(this.keyLight);
 
@@ -846,6 +858,14 @@ export class CryoChandelierSceneController {
     this.couplerBusLines.frustumCulled = false;
     this.scene.add(this.couplerBusLines);
 
+    // -----------------------------------------------------------------------
+    // 11. Wave 18 Living Quantum Laboratory Actors (ZERO PointLights!)
+    //     Chief Quantum Physicist, Illuminated 15mK Cryo-Pulse Console,
+    //     Optical Laser Readout Beams, Microwave Coax Pulses, MWPM Arcs & Lock Halo
+    // -----------------------------------------------------------------------
+    this.livingActors = new LivingQuantumActors(this.runtime.registry);
+    this.scene.add(this.livingActors.root);
+
     // Initialize default camera & lighting
     const initCam = getStageCameraPreset('hero', 5);
     this.orbit = { ...initCam };
@@ -863,6 +883,21 @@ export class CryoChandelierSceneController {
 
     this.motionPaused = state.motionPaused;
     this.currentDistance = state.decodeResult.distance;
+
+    if (state.activityPhase && state.activityPhase !== this.directorState.phaseId) {
+      this.directorState = selectDirectorPhase(this.directorState, state.activityPhase, {
+        keepAutoCycle: true,
+      });
+    }
+    if (
+      typeof state.activityAutoCycle === 'boolean' &&
+      state.activityAutoCycle !== this.directorState.autoCycle
+    ) {
+      this.directorState = {
+        ...this.directorState,
+        autoCycle: state.activityAutoCycle,
+      };
+    }
 
     // 1. Lighting & IBL (dirty-checked — NEVER touches scene.environment inside rAF!)
     if (this.activeLighting !== state.lightingMode) {
@@ -1260,6 +1295,8 @@ export class CryoChandelierSceneController {
     });
 
     this.updateAnimatedInstances(this.simTime);
+    const choreo = evaluateQuantumChoreography(this.directorState, this.simTime);
+    this.livingActors.update(dt, this.simTime, choreo, this.activeLighting ?? 'cryo-gold');
   }
 
   private attachPointerControls(): void {
@@ -1365,6 +1402,7 @@ export class CryoChandelierSceneController {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.livingActors.dispose();
     this.softboxPmrem.dispose();
     this.obsidianPmrem.dispose();
     this.runtime.dispose();

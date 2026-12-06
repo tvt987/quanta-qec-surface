@@ -12,12 +12,18 @@ import type {
   CryoCutawayMode,
   CryoLightingMode,
 } from './engine/cryoChandelierScene';
+import {
+  getNextQuantumPhase,
+  getQuantumPhaseSpec,
+  type QuantumActivityPhaseId,
+} from './engine/quantumActivityDirector';
 import { resolveStudioShortcut } from './engine/wave9Runtime';
 import { TRANSLATIONS, type Lang } from './i18n/translations';
 import QuantumCryoStage3D, { type PauliFaultMode } from './components/QuantumCryoStage3D';
 import type { WorkbenchModuleId } from './components/DeepWorkbench';
 
 const DeepWorkbench = lazy(() => import('./components/DeepWorkbench'));
+const ProjectDocsDrawer = lazy(() => import('./components/ProjectDocsDrawer'));
 
 const App: React.FC = () => {
   const [lang, setLang] = useState<Lang>('en');
@@ -37,8 +43,21 @@ const App: React.FC = () => {
   const [cutawayMode, setCutawayMode] = useState<CryoCutawayMode>('open');
   const [motionPaused, setMotionPaused] = useState<boolean>(false);
   const [cameraResetToken, setCameraResetToken] = useState<number>(0);
+  const [activityPhase, setActivityPhase] = useState<QuantumActivityPhaseId>('cryo-cool');
+  const [activityAutoCycle, setActivityAutoCycle] = useState<boolean>(true);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [docsOpen, setDocsOpen] = useState<boolean>(false);
   const [workbenchMounted, setWorkbenchMounted] = useState<boolean>(false);
+
+  // Wave 18 Living Quantum Lab Activity Auto-Cycle (discrete phase transition, ZERO per-frame React renders!)
+  useEffect(() => {
+    if (!activityAutoCycle || motionPaused) return;
+    const spec = getQuantumPhaseSpec(activityPhase);
+    const timerId = window.setTimeout(() => {
+      setActivityPhase((prev) => getNextQuantumPhase(prev, 1));
+    }, Math.round(spec.durationSec * 1000));
+    return () => window.clearTimeout(timerId);
+  }, [activityAutoCycle, motionPaused, activityPhase]);
 
   // Defer below-the-fold lazy workbench-deep chunk until after initial hero WebGL2 paint (<= 4 T=0 JS chunks)
   useEffect(() => {
@@ -59,6 +78,12 @@ const App: React.FC = () => {
   useEffect(() => {
     const modList: readonly WorkbenchModuleId[] = ['threshold', 'cryo', 'montecarlo', 'stim'];
     const onKeyDown = (e: KeyboardEvent) => {
+      if (docsOpen) {
+        if (e.key === 'Escape') {
+          setDocsOpen(false);
+        }
+        return;
+      }
       const action = resolveStudioShortcut(e);
       if (!action) return;
       if (action.type === 'tab') {
@@ -79,7 +104,7 @@ const App: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [docsOpen]);
 
   const decodeResult = useMemo(() => {
     if (manualErrors !== null) {
@@ -182,6 +207,18 @@ const App: React.FC = () => {
     setDecoderActive(false);
   };
 
+  const handleSelectActivityPhase = (phase: QuantumActivityPhaseId) => {
+    setActivityPhase(phase);
+    setActivityAutoCycle(false);
+    if (phase === 'mwpm-decode' || phase === 'logical-lock') {
+      setDecoderActive(true);
+    }
+  };
+
+  const handleToggleActivityAutoCycle = () => {
+    setActivityAutoCycle((prev) => !prev);
+  };
+
   const handleLoadReplaySeed = (nextSeed: number, nextD: CodeDistance, nextP: number) => {
     setDistance(nextD);
     setPhysicalErrorRate(nextP);
@@ -269,6 +306,34 @@ const App: React.FC = () => {
 
             <button
               type="button"
+              className={`docs-launcher-btn ${docsOpen ? 'active' : ''}`}
+              data-testid="project-docs-launcher"
+              onClick={() => {
+                setShortcutsOpen(false);
+                setDocsOpen((prev) => !prev);
+              }}
+              aria-expanded={docsOpen}
+              aria-label={lang === 'vi' ? 'Mở Tài Liệu Kỹ Thuật Dự Án' : 'Open Project Engineering Docs'}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M8 7.5h8M8 11.5h8M8 15.5h5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>{lang === 'vi' ? 'Tài Liệu' : 'Docs & Tech'}</span>
+            </button>
+
+            <button
+              type="button"
               className={`shortcut-trigger ${shortcutsOpen ? 'active' : ''}`}
               onClick={() => setShortcutsOpen((prev) => !prev)}
               aria-expanded={shortcutsOpen}
@@ -317,6 +382,10 @@ const App: React.FC = () => {
               motionPaused={motionPaused}
               onToggleMotionPaused={() => setMotionPaused((prev) => !prev)}
               cameraResetToken={cameraResetToken}
+              activityPhase={activityPhase}
+              activityAutoCycle={activityAutoCycle}
+              onSelectActivityPhase={handleSelectActivityPhase}
+              onToggleActivityAutoCycle={handleToggleActivityAutoCycle}
               dict={dict.stage}
             />
           </div>
@@ -572,6 +641,12 @@ const App: React.FC = () => {
             </div>
           </div>
         </aside>
+      )}
+
+      {docsOpen && (
+        <Suspense fallback={null}>
+          <ProjectDocsDrawer open={docsOpen} onClose={() => setDocsOpen(false)} lang={lang} />
+        </Suspense>
       )}
     </div>
   );
