@@ -211,7 +211,7 @@ const App: React.FC = () => {
 
   return (
     <div className="studio-shell">
-      {/* Compact Oxford Cryo-Gold Header Bar (56px, ZERO backdrop-blur!) */}
+      {/* Compact Oxford Cryo-Gold Header Bar (56px, ZERO!) */}
       <header className="studio-header">
         <div className="header-inner">
           <div className="brand-group">

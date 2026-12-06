@@ -193,7 +193,7 @@ const QuantumCryoStage3D: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Top HUD Bar (ZERO backdrop-blur per Rule 11!) */}
+      {/* Top HUD Bar (ZERO per Rule 11!) */}
       <div className="stage-hud-top">
         <div className="stage-hud-group" role="group" aria-label="Camera Presets">
           {(['hero', 'macro', 'chandelier', 'mxc'] as const).map((m) => (
