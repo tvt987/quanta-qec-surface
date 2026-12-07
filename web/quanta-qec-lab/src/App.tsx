@@ -305,18 +305,16 @@ const App: React.FC = () => {
   }, [activityPhase, docsOpen]);
 
   const handleToggleTour = useCallback(() => {
-    setTourActive((prev) => {
-      const next = !prev;
-      if (next) {
-        const stop0 = getGuidedTourStopSpec(0);
-        setTourStopIndex(0);
-        setActivityAutoCycle(false);
-        setActivityPhase(stop0.linkedPhase);
-        audioFoleyRef.current?.triggerChime('tour-stop', 0.78);
-      }
-      return next;
-    });
-  }, []);
+    const next = !tourActive;
+    setTourActive(next);
+    if (next) {
+      const stop0 = getGuidedTourStopSpec(0);
+      setTourStopIndex(0);
+      setActivityAutoCycle(false);
+      setActivityPhase(stop0.linkedPhase);
+      audioFoleyRef.current?.triggerChime('tour-stop', 0.78);
+    }
+  }, [tourActive]);
 
   const handleJumpTourStop = useCallback((idx: number) => {
     const spec = getGuidedTourStopSpec(idx);

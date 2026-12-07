@@ -1,6 +1,6 @@
 # 02 // Hướng Dẫn Sử Dụng — Interactive User Guide
 
-> Tài liệu hướng dẫn thao tác từng bước trên **Quanta QEC Surface v4.0**: từ điều khiển sân khấu 3D tủ lạnh `15 mK`, chuỗi thí nghiệm sống động cùng **Chief Quantum Physicist**, bơm lỗi trên mã bề mặt xoay `[[25, 1, 5]]`, phân tích hệ số nén **Willow Lambda**, cho đến xuất mạch **Google Stim**.
+> Tài liệu hướng dẫn thao tác từng bước trên **Quanta QEC Surface v4.0**: từ điều khiển sân khấu 3D tủ lạnh `15 mK`, cánh tay dò đọc vi sóng **Cryo Microwave Probe & RF Gimbal**, vòng phát từ thông sửa lỗi **QEC Flux Stabilizer Emitter**, bơm lỗi trên mã bề mặt xoay `[[25, 1, 5]]`, phân tích hệ số nén **Willow Lambda**, cho đến xuất mạch **Google Stim**.
 
 ---
 
@@ -28,7 +28,7 @@ Trên thanh tiêu đề **Oxford Cryo-Gold Header Bar** (từ trái sang phải)
 ### Góc Máy Ảnh (Camera Presets — góc trên bên trái khung 3D)
 | Preset (EN / VI) | Mục Đích Quan Sát / What You Inspect |
 | :--- | :--- |
-| **Cryo Hero / Góc Chính** | Toàn cảnh đèn chùm 5 tầng `50K -> 15mK`, chip Transmon Sapphire, bàn Console, tháp Laser và nhà vật lý trưởng **Chief Quantum Physicist**. |
+| **Cryo Hero / Góc Chính** | Toàn cảnh đèn chùm 5 tầng `50K -> 15mK`, chip Transmon Sapphire, cánh tay dò **Cryo Microwave Probe**, vòng **QEC Flux Stabilizer Emitter**, trạm Console OLED và tháp quang học. |
 | **Lattice Macro / Cận Lưới** | Phóng cận trực tiếp bề mặt chip Sapphire `[[d^2, 1, d]]` để nhấp chọn từng qubit Transmon và quan sát đường nối MWPM. |
 | **5-Stage Full / Đèn 5 Tầng** | Góc nhìn rộng toàn bộ kết cấu 5 tầng đồng mạ vàng 24K OFHC, 3 đầu nén xung titanium và 48 bó cáp đồng trục NbTi. |
 | **15mK Mixing / Buồng 15mK** | Cận cảnh buồng trộn Mixing Chamber `15 mK`, cánh tay treo vàng và giao diện đệm PCB 8 cạnh quanh chip QPU. |
@@ -43,16 +43,16 @@ Trên thanh tiêu đề **Oxford Cryo-Gold Header Bar** (từ trái sang phải)
 
 ---
 
-## 3. Đạo Diễn Thí Nghiệm Sống Động 4 Pha / Living Lab Choreography (`LIVE LAB`)
+## 3. Đạo Diễn Phần Cứng Siêu Lạnh 4 Pha / Cryogenic Hardware Choreography (`LIVE CRYO`)
 
-Ở thanh dock phía dưới sân khấu 3D, bạn có thể để chế độ **`Auto: On`** (tự động chuyển pha sau mỗi `7.5` giây) hoặc nhấp thủ công vào từng pha trong 4 giai đoạn thực nghiệm lượng tử do **Chief Quantum Physicist** điều phối:
+Ở thanh dock phía dưới sân khấu 3D, bạn có thể để chế độ **`Auto: On`** (tự động chuyển pha sau mỗi `7.5` giây), bấm **`Tour`** để chạy hành trình máy quay 4 chặng (**Cryo Microwave Probe & RF Gimbal -> Surface-Code Error-Correction Emitter -> 5-Stage Dilution Thermal Cascade -> Full 15 mK Dilution Chandelier**), hoặc nhấp thủ công vào từng pha trong 4 giai đoạn vận hành phần cứng lượng tử:
 
-| Pha / Phase | Thông Số Trực Tuyến | Diễn Biến 3D & Hành Động Của Chief Quantum Physicist |
+| Pha / Phase | Thông Số Trực Tuyến | Diễn Biến 3D Của Cánh Tay Probe, Vòng Flux & Đèn Chùm 15 mK |
 | :--- | :--- | :--- |
-| **1. `15 mK Cool` (Làm Lạnh 15 mK)** | `15.0 mK` · `4.82 GHz` · `NOMINAL` | Màn sương Heli-3 xanh lạnh và các hạt băng bao phủ 5 tầng tủ lạnh. Chief Quantum Physicist hướng ánh nhìn về bàn Console `15 mK` kiểm tra thanh nhiệt kế OLED (`inspect-temp`). |
-| **2. `Microwave Pulse` (Xung Vi Sóng Qubit)** | `15.3 mK` · `5.24 GHz` · `DRIVING` | `6` vòng sóng vi sóng xanh/tím và `18` gói xung RF chạy dọc `48` bó cáp NbTi xuống chip QPU. Nhà vật lý trưởng ngẩng lên theo dõi đỉnh đèn chùm và nâng đũa hiệu chuẩn phát tia (`calibrate-pulse`). |
-| **3. `MWPM Decode` (Giải Mã Lỗi Bề Mặt)** | `15.6 mK` · `5.18 GHz` · `DECODING` | Tháp Laser đọc trạng thái phát công suất cực đại kèm `6` hạt photon; các beacon hội chứng màu hổ phách lóe sáng trên chip `[[25, 1, 5]]`; cung khôi phục MWPM vàng/lục bảo bật sáng nối các cặp lỗi và tự động bật `decoderActive = true`. Nhà vật lý quan sát trực tiếp chip QPU (`decode-verify`). |
-| **4. `Logical Lock` (Khóa Qubit Logic)** | `15.0 mK` · `5.00 GHz` · `LOCKED` | Triệt tiêu hoàn toàn bất thường (`0` hội chứng dư), vương miện khóa lục bảo (`Logical Lock Crown`) và vòng hào quang phía trên Console phát sáng xác nhận độ tin cậy logic. Nhà vật lý chuyển sang tư thế xác nhận khóa thành công (`celebrate-lock`). |
+| **1. `Dilution Stages` (Tầng Pha Loãng)** | `15.0 mK` · `4.82 GHz` · `NOMINAL` | Màn sương Heli-3 xanh lạnh và `24` hạt băng bao phủ 5 tầng tủ lạnh (`50K -> 15mK`). Cánh tay **Cryo Microwave Probe** giữ vị trí hiệu chuẩn nhiệt (`thermal-calibrate`) và vòng Flux giữ quỹ đạo chờ. |
+| **2. `Cryo RF Probe` (Đầu Dò Vi Sóng)** | `15.3 mK` · `5.24 GHz` · `DRIVING` | Cánh tay đồng mạ vàng **Cryo Microwave Probe & RF Gimbal** hạ dọc trục Z ngay cạnh buồng trộn `15 mK`, khóa mục tiêu và phóng chùm xung vi sóng `5.24 GHz` kèm `5` vòng sóng định hướng vào ancilla X/Z (`ancilla-readout`), đồng thời `18` gói xung RF lao dọc `48` bó cáp NbTi. |
+| **3. `QEC Emitter` (Vòng Sửa Lỗi)** | `15.6 mK` · `5.18 GHz` · `DECODING` | `3` cụm phát trên vòng **Surface-Code Error-Correction Emitter** tăng tốc quay và bắn chùm tia từ thông `cyan/gold` trực tiếp vào các qubit lỗi `Pauli X/Z` màu đỏ để triệt tiêu lỗi (`fault-heal-fire`), kết hợp `6` con thoi **Quantum Bus Shuttles** và cung khôi phục MWPM. |
+| **4. `15 mK Chandelier` (Đèn Chùm 15 mK)** | `15.0 mK` · `5.00 GHz` · `LOCKED` | Triệt tiêu hoàn toàn bất thường (`0` hội chứng dư), toàn bộ hệ đèn chùm `15 mK`, vương miện khóa lục bảo (`Logical Lock Crown`), `6` con thoi bus và trạm Console OLED chuyển sang trạng thái khóa cân bằng logic (`equilibrium-lock`). |
 
 ---
 

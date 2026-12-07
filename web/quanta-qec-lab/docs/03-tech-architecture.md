@@ -45,7 +45,7 @@ quanta-qec-surface/
 |   |   |   |-- cryoEngine.ts              # Exact TS parity twin for 5-stage dilution refrigerator
 |   |   |   |-- stimExporter.ts            # Exact TS parity twin for .stim circuit synthesis
 |   |   |   |-- cryoChandelierScene.ts     # 3D scene controller, merged geometry, O(1) InstancedMesh QPU
-|   |   |   |-- livingQuantumActors.ts     # Chief Physicist, OLED Console, Laser Turret, Coax Pulses, Halo
+|   |   |   |-- livingQuantumActors.ts     # Cryo Microwave Probe Gimbal, QEC Flux Emitter Ring, Bus Shuttles, OLED Console
 |   |   |   |-- quantumActivityDirector.ts # Deterministic 4-phase choreography FSM (7.5s/phase)
 |   |   |   `-- wave9Runtime.ts            # Delta clamp, exp damping, shortcuts & scene disposal utilities
 |   |   |-- graphics/

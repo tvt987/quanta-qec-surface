@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import actorsRaw from './livingQuantumActors.ts?raw';
 import {
   MAX_DIRECTOR_DT,
   QUANTUM_ACTIVITY_PHASES,
@@ -14,8 +15,8 @@ import {
 } from './quantumActivityDirector';
 import { TRANSLATIONS } from '../i18n/translations';
 
-describe('Wave 18 Quantum Lab Living Activity Director', () => {
-  it('defines 4 deterministic ordered laboratory choreography phases', () => {
+describe('Wave 21A Cryogenic Quantum Hardware Activity Director', () => {
+  it('defines 4 deterministic ordered cryogenic hardware choreography phases', () => {
     expect(QUANTUM_ACTIVITY_PHASES.map((p) => p.id)).toEqual([
       'cryo-cool',
       'microwave-pulse',
@@ -65,17 +66,14 @@ describe('Wave 18 Quantum Lab Living Activity Director', () => {
   it('clamps dt to MAX_DIRECTOR_DT, respects paused state, and auto-advances across full loop', () => {
     let state = createInitialDirectorState('cryo-cool', true);
 
-    // Pause and invalid dt leave state untouched
     expect(advanceDirectorState(state, 0.04, true)).toBe(state);
     expect(advanceDirectorState(state, -1, false)).toBe(state);
     expect(advanceDirectorState(state, Number.NaN, false)).toBe(state);
 
-    // Huge tab-resume spike is strictly clamped to 0.05s
     const spiked = advanceDirectorState(state, 12.0, false);
     expect(spiked.phaseElapsedSec).toBeCloseTo(MAX_DIRECTOR_DT, 6);
     expect(spiked.phaseId).toBe('cryo-cool');
 
-    // Step through an entire 4-phase cycle in 0.05s increments
     const totalDuration = QUANTUM_ACTIVITY_PHASES.reduce((acc, p) => acc + p.durationSec, 0);
     const steps = Math.ceil(totalDuration / MAX_DIRECTOR_DT) + 1;
     const visited = new Set<string>([state.phaseId]);
@@ -96,30 +94,45 @@ describe('Wave 18 Quantum Lab Living Activity Director', () => {
     expect(state.cycleCount).toBe(0);
   });
 
-  it('produces distinct domain-accurate actor choreography weights for each phase', () => {
+  it('produces distinct cryogenic probe, flux emitter & bus shuttle choreography weights per phase', () => {
     const cool = evaluateQuantumChoreography(createInitialDirectorState('cryo-cool'), 1.2);
     const pulse = evaluateQuantumChoreography(createInitialDirectorState('microwave-pulse'), 2.4);
     const decode = evaluateQuantumChoreography(createInitialDirectorState('mwpm-decode'), 3.6);
     const lock = evaluateQuantumChoreography(createInitialDirectorState('logical-lock'), 4.8);
 
     expect(cool.cryoFrostIntensity).toBeGreaterThan(pulse.cryoFrostIntensity);
-    expect(cool.physicistGesture).toBe('inspect-temp');
+    expect(cool.probeMode).toBe('thermal-calibrate');
+    expect(cool.emitterMode).toBe('cryo-standby');
 
     expect(pulse.microwavePulseIntensity).toBe(1.0);
-    expect(pulse.wandBeamIntensity).toBeGreaterThan(cool.wandBeamIntensity);
-    expect(pulse.physicistGesture).toBe('calibrate-pulse');
+    expect(pulse.probeReadoutIntensity).toBe(1.0);
+    expect(pulse.probeReadoutIntensity).toBeGreaterThan(cool.probeReadoutIntensity);
+    expect(pulse.probeMode).toBe('ancilla-readout');
+    expect(pulse.emitterMode).toBe('rf-lock-track');
 
+    expect(decode.fluxBeamIntensity).toBe(1.0);
     expect(decode.syndromeArcIntensity).toBe(1.0);
     expect(decode.anomalyFlashIntensity).toBeGreaterThan(0.9);
-    expect(decode.physicistGesture).toBe('decode-verify');
+    expect(decode.busShuttleSpeed).toBe(1.0);
+    expect(decode.probeMode).toBe('syndrome-sweep');
+    expect(decode.emitterMode).toBe('fault-heal-fire');
 
     expect(lock.logicalLockIntensity).toBe(1.0);
     expect(lock.anomalyFlashIntensity).toBe(0);
-    expect(lock.physicistGesture).toBe('celebrate-lock');
+    expect(lock.probeMode).toBe('harmonic-verify');
+    expect(lock.emitterMode).toBe('equilibrium-lock');
     expect(lock.syndromeState).toBe('LOCKED');
   });
 
-  it('maintains bilingual EN/VI Living Lab copy parity with strictly zero emojis', () => {
+  it('uses exclusively domain-authentic non-human cryogenic actors with zero PointLights', () => {
+    expect(actorsRaw).toContain('cryo-microwave-probe-arm');
+    expect(actorsRaw).toContain('qec-flux-stabilizer-ring');
+    expect(actorsRaw).toContain('quantum-bus-shuttles');
+    expect(actorsRaw).not.toMatch(/new\s+(?:THREE\.)?PointLight/);
+    expect(actorsRaw).not.toMatch(/physicist|headPivot|torsoGroup|hairCrown|lab coat|leftEyeGroup/i);
+  });
+
+  it('maintains bilingual EN/VI Cryo Hardware copy parity with zero emojis and zero human refs', () => {
     const livingKeys = [
       'livingBadge',
       'phaseCool',
@@ -135,6 +148,7 @@ describe('Wave 18 Quantum Lab Living Activity Director', () => {
     ] as const;
 
     const emojiPattern = /\p{Extended_Pictographic}/u;
+    const humanPattern = /physicist|nhà vật lý|scientist|human|researcher/i;
     for (const key of livingKeys) {
       const enText = TRANSLATIONS.en.stage[key];
       const viText = TRANSLATIONS.vi.stage[key];
@@ -143,7 +157,10 @@ describe('Wave 18 Quantum Lab Living Activity Director', () => {
       expect(enText).not.toBe(viText);
       expect(emojiPattern.test(enText)).toBe(false);
       expect(emojiPattern.test(viText)).toBe(false);
+      expect(humanPattern.test(enText)).toBe(false);
+      expect(humanPattern.test(viText)).toBe(false);
     }
-    expect(TRANSLATIONS.en.stage.phasePulse).toContain('Pulse');
+    expect(TRANSLATIONS.en.stage.phasePulse).toContain('Probe');
+    expect(TRANSLATIONS.en.stage.phaseDecode).toContain('Emitter');
   });
 });

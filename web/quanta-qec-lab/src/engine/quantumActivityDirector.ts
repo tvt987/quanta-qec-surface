@@ -4,17 +4,17 @@ export type QuantumActivityPhaseId =
   | 'mwpm-decode'
   | 'logical-lock';
 
-export type PhysicistGestureMode =
-  | 'inspect-temp'
-  | 'calibrate-pulse'
-  | 'decode-verify'
-  | 'celebrate-lock';
+export type ProbeArmMode =
+  | 'thermal-calibrate'
+  | 'ancilla-readout'
+  | 'syndrome-sweep'
+  | 'harmonic-verify';
 
-export type PhysicistLookTarget =
-  | 'console'
-  | 'chandelier-upper'
-  | 'qpu-chip'
-  | 'crown-halo';
+export type FluxEmitterMode =
+  | 'cryo-standby'
+  | 'rf-lock-track'
+  | 'fault-heal-fire'
+  | 'equilibrium-lock';
 
 export type ConsoleAlertLevel = 0 | 1 | 2 | 3;
 
@@ -26,8 +26,8 @@ export interface QuantumActivityPhaseSpec {
   readonly tempMk: number;
   readonly pulseGhz: number;
   readonly syndromeState: 'NOMINAL' | 'DRIVING' | 'DECODING' | 'LOCKED';
-  readonly gesture: PhysicistGestureMode;
-  readonly lookTarget: PhysicistLookTarget;
+  readonly probeMode: ProbeArmMode;
+  readonly emitterMode: FluxEmitterMode;
   readonly consoleAlertLevel: ConsoleAlertLevel;
 }
 
@@ -40,8 +40,8 @@ export const QUANTUM_ACTIVITY_PHASES: readonly QuantumActivityPhaseSpec[] = [
     tempMk: 15.0,
     pulseGhz: 4.82,
     syndromeState: 'NOMINAL',
-    gesture: 'inspect-temp',
-    lookTarget: 'console',
+    probeMode: 'thermal-calibrate',
+    emitterMode: 'cryo-standby',
     consoleAlertLevel: 0,
   },
   {
@@ -52,8 +52,8 @@ export const QUANTUM_ACTIVITY_PHASES: readonly QuantumActivityPhaseSpec[] = [
     tempMk: 15.3,
     pulseGhz: 5.24,
     syndromeState: 'DRIVING',
-    gesture: 'calibrate-pulse',
-    lookTarget: 'chandelier-upper',
+    probeMode: 'ancilla-readout',
+    emitterMode: 'rf-lock-track',
     consoleAlertLevel: 1,
   },
   {
@@ -64,8 +64,8 @@ export const QUANTUM_ACTIVITY_PHASES: readonly QuantumActivityPhaseSpec[] = [
     tempMk: 15.6,
     pulseGhz: 5.18,
     syndromeState: 'DECODING',
-    gesture: 'decode-verify',
-    lookTarget: 'qpu-chip',
+    probeMode: 'syndrome-sweep',
+    emitterMode: 'fault-heal-fire',
     consoleAlertLevel: 2,
   },
   {
@@ -76,8 +76,8 @@ export const QUANTUM_ACTIVITY_PHASES: readonly QuantumActivityPhaseSpec[] = [
     tempMk: 15.0,
     pulseGhz: 5.0,
     syndromeState: 'LOCKED',
-    gesture: 'celebrate-lock',
-    lookTarget: 'crown-halo',
+    probeMode: 'harmonic-verify',
+    emitterMode: 'equilibrium-lock',
     consoleAlertLevel: 3,
   },
 ] as const;
@@ -98,13 +98,15 @@ export interface QuantumChoreographyFrame {
   readonly autoCycle: boolean;
   readonly cryoFrostIntensity: number;
   readonly microwavePulseIntensity: number;
+  readonly probeReadoutIntensity: number;
+  readonly fluxBeamIntensity: number;
+  readonly busShuttleSpeed: number;
   readonly laserReadoutIntensity: number;
   readonly syndromeArcIntensity: number;
   readonly anomalyFlashIntensity: number;
   readonly logicalLockIntensity: number;
-  readonly wandBeamIntensity: number;
-  readonly physicistGesture: PhysicistGestureMode;
-  readonly physicistLookTarget: PhysicistLookTarget;
+  readonly probeMode: ProbeArmMode;
+  readonly emitterMode: FluxEmitterMode;
   readonly consoleAlertLevel: ConsoleAlertLevel;
   readonly tempMk: number;
   readonly pulseGhz: number;
@@ -126,7 +128,7 @@ export function getNextQuantumPhase(
 ): QuantumActivityPhaseId {
   const idx = getQuantumPhaseIndex(phaseId);
   const count = QUANTUM_ACTIVITY_PHASES.length;
-  const nextIdx = ((idx + step) % count + count) % count;
+  const nextIdx = (((idx + step) % count) + count) % count;
   return QUANTUM_ACTIVITY_PHASES[nextIdx].id;
 }
 
@@ -168,7 +170,8 @@ export function stepDirectorPhase(
 ): QuantumDirectorState {
   const nextId = getNextQuantumPhase(state.phaseId, delta);
   const wrappedForward =
-    delta === 1 && state.phaseId === QUANTUM_ACTIVITY_PHASES[QUANTUM_ACTIVITY_PHASES.length - 1].id;
+    delta === 1 &&
+    state.phaseId === QUANTUM_ACTIVITY_PHASES[QUANTUM_ACTIVITY_PHASES.length - 1].id;
   return {
     ...state,
     phaseId: nextId,
@@ -225,45 +228,55 @@ export function evaluateQuantumChoreography(
 
   let cryoFrostIntensity = 0.34;
   let microwavePulseIntensity = 0.24;
+  let probeReadoutIntensity = 0.52;
+  let fluxBeamIntensity = 0.48;
+  let busShuttleSpeed = 0.45;
   let laserReadoutIntensity = 0.44;
   let syndromeArcIntensity = 0.16;
-  let anomalyFlashIntensity = 0.04;
+  let anomalyFlashIntensity = 0.08;
   let logicalLockIntensity = 0.08;
-  let wandBeamIntensity = 0.25;
 
   if (state.phaseId === 'cryo-cool') {
     cryoFrostIntensity = 0.96;
-    microwavePulseIntensity = 0.22;
-    laserReadoutIntensity = 0.38;
-    syndromeArcIntensity = 0.14;
-    anomalyFlashIntensity = 0.04;
+    microwavePulseIntensity = 0.28;
+    probeReadoutIntensity = 0.58;
+    fluxBeamIntensity = 0.54;
+    busShuttleSpeed = 0.48;
+    laserReadoutIntensity = 0.46;
+    syndromeArcIntensity = 0.22;
+    anomalyFlashIntensity = 0.18;
     logicalLockIntensity = 0.12;
-    wandBeamIntensity = 0.34;
   } else if (state.phaseId === 'microwave-pulse') {
     cryoFrostIntensity = 0.42;
     microwavePulseIntensity = 1.0;
+    probeReadoutIntensity = 1.0;
+    fluxBeamIntensity = 0.78;
+    busShuttleSpeed = 0.92;
     laserReadoutIntensity = 0.92;
-    syndromeArcIntensity = 0.38;
-    anomalyFlashIntensity = 0.32;
-    logicalLockIntensity = 0.14;
-    wandBeamIntensity = 0.95;
+    syndromeArcIntensity = 0.46;
+    anomalyFlashIntensity = 0.48;
+    logicalLockIntensity = 0.16;
   } else if (state.phaseId === 'mwpm-decode') {
     cryoFrostIntensity = 0.28;
-    microwavePulseIntensity = 0.52;
+    microwavePulseIntensity = 0.62;
+    probeReadoutIntensity = 0.88;
+    fluxBeamIntensity = 1.0;
+    busShuttleSpeed = 1.0;
     laserReadoutIntensity = 1.0;
     syndromeArcIntensity = 1.0;
     anomalyFlashIntensity = 0.96;
-    logicalLockIntensity = 0.32;
-    wandBeamIntensity = 0.88;
+    logicalLockIntensity = 0.34;
   } else {
     // 'logical-lock'
     cryoFrostIntensity = 0.36;
-    microwavePulseIntensity = 0.34;
+    microwavePulseIntensity = 0.36;
+    probeReadoutIntensity = 0.68;
+    fluxBeamIntensity = 0.64;
+    busShuttleSpeed = 0.62;
     laserReadoutIntensity = 0.78;
-    syndromeArcIntensity = 0.56;
+    syndromeArcIntensity = 0.58;
     anomalyFlashIntensity = 0.0;
     logicalLockIntensity = 1.0;
-    wandBeamIntensity = 0.62;
   }
 
   const liveTemp = Number((spec.tempMk + (wave - 0.5) * 0.08).toFixed(2));
@@ -276,13 +289,15 @@ export function evaluateQuantumChoreography(
     autoCycle: state.autoCycle,
     cryoFrostIntensity,
     microwavePulseIntensity,
+    probeReadoutIntensity,
+    fluxBeamIntensity,
+    busShuttleSpeed,
     laserReadoutIntensity,
     syndromeArcIntensity,
     anomalyFlashIntensity,
     logicalLockIntensity,
-    wandBeamIntensity,
-    physicistGesture: spec.gesture,
-    physicistLookTarget: spec.lookTarget,
+    probeMode: spec.probeMode,
+    emitterMode: spec.emitterMode,
     consoleAlertLevel: spec.consoleAlertLevel,
     tempMk: liveTemp,
     pulseGhz: liveGhz,

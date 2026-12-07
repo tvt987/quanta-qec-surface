@@ -42,20 +42,23 @@ describe('Quanta QEC Surface 4-file Engineering Documentation Dossier', () => {
     }
   });
 
-  it('grounds all 4 docs in real Quanta QEC Surface architecture and Living World workflows', () => {
+  it('grounds all 4 docs in real Quanta QEC Surface architecture and non-human Cryogenic Hardware workflows', () => {
     // 01 Overview
     expect(overviewDoc).toContain('[[25, 1, 5]]');
-    expect(overviewDoc).toContain('Chief Quantum Physicist');
+    expect(overviewDoc).toContain('cryo-microwave-probe-arm');
+    expect(overviewDoc).toContain('qec-flux-stabilizer-ring');
     expect(overviewDoc).toContain('Mulberry32');
+    expect(overviewDoc).not.toMatch(/Chief Quantum Physicist/i);
 
     // 02 User Guide
-    expect(userGuideDoc).toContain('Chief Quantum Physicist');
-    expect(userGuideDoc).toContain('15 mK Cool');
-    expect(userGuideDoc).toContain('Microwave Pulse');
-    expect(userGuideDoc).toContain('MWPM Decode');
-    expect(userGuideDoc).toContain('Logical Lock');
+    expect(userGuideDoc).toContain('Cryo Microwave Probe');
+    expect(userGuideDoc).toContain('Dilution Stages');
+    expect(userGuideDoc).toContain('Cryo RF Probe');
+    expect(userGuideDoc).toContain('QEC Emitter');
+    expect(userGuideDoc).toContain('15 mK Chandelier');
     expect(userGuideDoc).toContain('[[25, 1, 5]]');
     expect(userGuideDoc).toContain('Willow Lambda');
+    expect(userGuideDoc).not.toMatch(/Chief Quantum Physicist/i);
 
     // 03 Tech Architecture
     expect(techArchDoc).toContain('react ^18.3.1');

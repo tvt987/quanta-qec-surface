@@ -178,13 +178,13 @@ describe('Wave 19A Zero-Lag & Bundle / Preload Hygiene Contracts', () => {
   });
 });
 
-describe('Wave 19D 4-Stop Guided Cinematic Camera Tour Kinematics', () => {
-  it('defines 4 ordered unobstructed stops across Chandelier -> Physicist & Desk -> 15mK Lattice -> MWPM Core', () => {
+describe('Wave 19D / 21A 4-Stop Guided Cinematic Camera Tour Kinematics', () => {
+  it('defines 4 ordered unobstructed non-human hardware stops across Cryo Probe -> QEC Emitter -> Dilution Stages -> Full Chandelier', () => {
     expect(GUIDED_TOUR_STOPS.map((s) => s.id)).toEqual([
+      'cryo-probe',
+      'qec-emitter',
+      'dilution-stages',
       'chandelier',
-      'physicist-desk',
-      'qubit-lattice',
-      'mwpm-core',
     ]);
 
     for (let i = 0; i < GUIDED_TOUR_STOPS.length; i++) {
@@ -198,19 +198,17 @@ describe('Wave 19D 4-Stop Guided Cinematic Camera Tour Kinematics', () => {
       expect(stop.endOrbit.theta).toBeLessThan(2.2);
     }
 
-    // Physicist & Control Desk stop shifts look-at target onto the right-hand lab desk & researcher
-    const deskStop = getGuidedTourStopSpec(1);
-    expect(deskStop.startOrbit.targetX).toBeGreaterThan(3.0);
+    // Stop 1 (Cryo Microwave Probe & RF Gimbal) shifts look-at target onto the right-hand probe arm & gimbal
+    const probeStop = getGuidedTourStopSpec(0);
+    expect(probeStop.startOrbit.targetX).toBeGreaterThan(1.4);
 
-    // Lattice macro & MWPM core stops clear underneath the 15mK MXC plate bottom (y = 1.52 at r = 1.98)
-    for (const idx of [2, 3]) {
-      const stop = getGuidedTourStopSpec(idx);
-      for (const pose of [stop.startOrbit, stop.endOrbit]) {
-        const horiz = pose.radius * Math.sin(pose.phi);
-        const camY = pose.targetY + pose.radius * Math.cos(pose.phi);
-        const rayHeightAtMxcEdge = pose.targetY + (camY - pose.targetY) * (1.98 / horiz);
-        expect(rayHeightAtMxcEdge).toBeLessThan(1.50);
-      }
+    // Stop 2 (Surface-Code Error-Correction Emitter) clears underneath the 15 mK MXC plate bottom (y = 1.50 at r = 1.98)
+    const emitterStop = getGuidedTourStopSpec(1);
+    for (const pose of [emitterStop.startOrbit, emitterStop.endOrbit]) {
+      const horiz = pose.radius * Math.sin(pose.phi);
+      const camY = pose.targetY + pose.radius * Math.cos(pose.phi);
+      const rayHeightAtMxcEdge = pose.targetY + (camY - pose.targetY) * (1.98 / horiz);
+      expect(rayHeightAtMxcEdge).toBeLessThan(1.50);
     }
   });
 
@@ -253,10 +251,10 @@ describe('Wave 19D 4-Stop Guided Cinematic Camera Tour Kinematics', () => {
     expect(transitions).toBe(4);
     expect(state.completedLoops).toBe(1);
 
-    // Jump & stop controls
-    const jumped = jumpGuidedTourStop(state, 2);
+    // Jump & stop controls (stop 1 = qec-emitter scales camera radius smoothly with code distance d)
+    const jumped = jumpGuidedTourStop(state, 1);
     expect(jumped.active).toBe(true);
-    expect(jumped.stopIndex).toBe(2);
+    expect(jumped.stopIndex).toBe(1);
     const poseD5 = evaluateGuidedTourCamera(jumped, 5);
     const poseD11 = evaluateGuidedTourCamera(jumped, 11);
     expect(poseD11.radius).toBeGreaterThan(poseD5.radius);
@@ -338,6 +336,7 @@ describe('Wave 19D Opt-In Procedural Web Audio Quantum Cryostat Foley', () => {
       'tourStop4',
     ] as const;
     const emojiPattern = /\p{Extended_Pictographic}/u;
+    const humanPattern = /physicist|nhà vật lý|scientist|human|researcher/i;
     for (const key of keys) {
       const enVal = TRANSLATIONS.en.stage[key];
       const viVal = TRANSLATIONS.vi.stage[key];
@@ -346,6 +345,8 @@ describe('Wave 19D Opt-In Procedural Web Audio Quantum Cryostat Foley', () => {
       expect(enVal).not.toBe(viVal);
       expect(emojiPattern.test(enVal)).toBe(false);
       expect(emojiPattern.test(viVal)).toBe(false);
+      expect(humanPattern.test(enVal)).toBe(false);
+      expect(humanPattern.test(viVal)).toBe(false);
     }
   });
 });

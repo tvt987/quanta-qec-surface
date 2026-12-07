@@ -1,10 +1,10 @@
 import type { QuantumActivityPhaseId } from './quantumActivityDirector';
 
 export type GuidedTourStopId =
-  | 'chandelier'
-  | 'physicist-desk'
-  | 'qubit-lattice'
-  | 'mwpm-core';
+  | 'cryo-probe'
+  | 'qec-emitter'
+  | 'dilution-stages'
+  | 'chandelier';
 
 export interface TourOrbitPose {
   readonly theta: number;
@@ -35,105 +35,105 @@ export interface GuidedTourState {
 export const MAX_TOUR_DT = 0.05;
 
 /**
- * 4-Stop Guided Cinematic Camera Tour across the 15mK Quantum Laboratory:
- * 1. Gold Dilution Refrigerator Chandelier (50K -> 15mK 5-stage thermal cascade)
- * 2. Quantum Cryo Physicist & Control Desk (open smiling 3/4 portrait + glowing 15mK OLED desk)
- * 3. 15mK Surface Code Qubit Lattice (unobstructed sub-plate sapphire transmon macro)
- * 4. MWPM Error-Correction Core (glowing emerald/amber recovery arcs & logical lock crown)
+ * 4-Stop Guided Cinematic Camera Tour across the 15 mK Quantum Cryostat & QEC Hardware:
+ * 1. Cryo Microwave Probe & RF Gimbal (articulated gold-copper readout arm aiming at X/Z ancilla)
+ * 2. Surface-Code Error-Correction Emitter (orbiting flux-pulse pods healing Pauli X/Z faults + bus shuttles)
+ * 3. 5-Stage Dilution Thermal Cascade (50K -> 4K -> 800mK -> 100mK -> 15mK gold plates & He-3 frost)
+ * 4. Full 15 mK Dilution Chandelier (complete hardware ensemble + emerald logical lock crown)
  *
- * Every stop stays strictly inside the open radiation-shield sector [-0.75, +2.26] rad
- * and clears the 15mK MXC plate bottom (y = 1.52 at r = 1.98) for unobstructed framing.
+ * Every stop stays strictly inside the open radiation-shield sector [-0.74, +2.20] rad,
+ * and the sub-plate QEC emitter macro clears underneath the 15 mK MXC flange (y = 1.50 at r = 1.98).
  */
 export const GUIDED_TOUR_STOPS: readonly GuidedTourStopSpec[] = [
   {
-    id: 'chandelier',
+    id: 'cryo-probe',
     order: 1,
-    durationSec: 6.5,
-    linkedPhase: 'cryo-cool',
-    accentHex: '#e5b95c',
-    startOrbit: {
-      theta: 0.38,
-      phi: 1.18,
-      radius: 13.4,
-      targetX: 0.0,
-      targetY: 2.48,
-      targetZ: 0.0,
-    },
-    endOrbit: {
-      theta: 0.78,
-      phi: 1.14,
-      radius: 12.6,
-      targetX: 0.0,
-      targetY: 2.32,
-      targetZ: 0.0,
-    },
-  },
-  {
-    id: 'physicist-desk',
-    order: 2,
     durationSec: 6.5,
     linkedPhase: 'microwave-pulse',
     accentHex: '#8b7cf6',
     startOrbit: {
-      theta: -0.22,
-      phi: 1.24,
-      radius: 6.75,
-      targetX: 3.92,
-      targetY: 1.18,
-      targetZ: -0.08,
+      theta: 0.24,
+      phi: 1.14,
+      radius: 7.45,
+      targetX: 1.65,
+      targetY: 0.72,
+      targetZ: 0.12,
     },
     endOrbit: {
-      theta: 0.14,
-      phi: 1.20,
-      radius: 6.35,
-      targetX: 4.18,
-      targetY: 1.26,
-      targetZ: -0.18,
+      theta: 0.56,
+      phi: 1.10,
+      radius: 6.95,
+      targetX: 1.50,
+      targetY: 0.68,
+      targetZ: 0.14,
     },
   },
   {
-    id: 'qubit-lattice',
-    order: 3,
+    id: 'qec-emitter',
+    order: 2,
     durationSec: 6.5,
     linkedPhase: 'mwpm-decode',
-    accentHex: '#38bdf8',
+    accentHex: '#f59e0b',
     startOrbit: {
-      theta: 0.24,
-      phi: 1.05,
-      radius: 5.55,
+      theta: 0.22,
+      phi: 1.12,
+      radius: 5.75,
       targetX: 0.0,
-      targetY: 0.14,
+      targetY: 0.24,
       targetZ: 0.0,
     },
     endOrbit: {
       theta: 0.68,
-      phi: 1.01,
-      radius: 5.15,
+      phi: 1.08,
+      radius: 5.30,
       targetX: 0.0,
-      targetY: 0.14,
+      targetY: 0.24,
       targetZ: 0.0,
     },
   },
   {
-    id: 'mwpm-core',
+    id: 'dilution-stages',
+    order: 3,
+    durationSec: 6.5,
+    linkedPhase: 'cryo-cool',
+    accentHex: '#38bdf8',
+    startOrbit: {
+      theta: -0.46,
+      phi: 1.24,
+      radius: 9.8,
+      targetX: 0.0,
+      targetY: 2.85,
+      targetZ: 0.0,
+    },
+    endOrbit: {
+      theta: 0.14,
+      phi: 1.18,
+      radius: 9.2,
+      targetX: 0.0,
+      targetY: 2.45,
+      targetZ: 0.0,
+    },
+  },
+  {
+    id: 'chandelier',
     order: 4,
     durationSec: 6.5,
     linkedPhase: 'logical-lock',
     accentHex: '#10b981',
     startOrbit: {
-      theta: -0.52,
-      phi: 1.22,
-      radius: 7.2,
+      theta: 0.36,
+      phi: 1.16,
+      radius: 13.8,
       targetX: 0.0,
-      targetY: 0.42,
+      targetY: 2.15,
       targetZ: 0.0,
     },
     endOrbit: {
-      theta: -0.06,
-      phi: 1.19,
-      radius: 6.65,
+      theta: 0.78,
+      phi: 1.12,
+      radius: 13.0,
       targetX: 0.0,
-      targetY: 0.52,
+      targetY: 2.02,
       targetZ: 0.0,
     },
   },
@@ -238,7 +238,7 @@ export function evaluateGuidedTourCamera(
   const spec = getGuidedTourStopSpec(state.stopIndex);
   const progress = smoothstep01(state.stopElapsedSec / spec.durationSec);
   const dScale =
-    spec.id === 'qubit-lattice' || spec.id === 'mwpm-core'
+    spec.id === 'qec-emitter'
       ? distance >= 9
         ? 1.07
         : distance === 7

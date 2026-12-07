@@ -54,16 +54,16 @@ Scaling superconducting transmon quantum processors from `100` to `10,000` physi
 
 ---
 
-## 4. Thế Giới Sống Động 3D — Living World Actors (`LivingQuantumActors`)
+## 4. Phần Cứng Lượng Tử Sống Động 3D — Cryogenic Hardware Actors (`LivingQuantumActors`)
 
-Để không gian phòng thí nghiệm lượng tử truyền tải trọn vẹn chuỗi vận hành thực tế thay vì mô hình tĩnh, dự án tích hợp dàn thực thể 3D điều phối bởi `quantumActivityDirector.ts` (hoàn toàn không dùng `PointLight`, không cấp phát bộ nhớ trong vòng lặp khung hình):
+Để không gian tủ lạnh pha loãng `15 mK` truyền tải trọn vẹn chuỗi vận hành phần cứng siêu lạnh đích thực (tuyệt đối không có nhân vật hoạt hình lạc ngữ cảnh trong buồng chân không), dự án tích hợp dàn cơ cấu phần cứng 3D điều phối bởi `quantumActivityDirector.ts` (hoàn toàn không dùng `PointLight`, không cấp phát bộ nhớ trong vòng lặp khung hình):
 
-- **Chief Quantum Physicist (`chief-quantum-physicist`)**: Nhà vật lý lượng tử trưởng được điêu khắc đầy đủ cấu trúc khớp thở thân trên, đầu, mắt có catchlight, lông mày, kính titan viền vàng, áo blouse trắng phòng sạch trên áo len xanh cobalt, tay trái cầm **Cryogenic Calibration Tablet** hiển thị ma trận `5x5` QPU, tay phải cầm **Cryogenic Calibration Wand** chiếu chùm tia hiệu chuẩn đồng bộ với từng pha thí nghiệm.
-- **Illuminated 15 mK Cryo-Pulse Telemetry Console (`cryo-pulse-telemetry-console`)**: Bàn điều khiển vi sóng có 5 đèn LED trạng thái tầng nhiệt, màn hình OLED 512x256 vẽ sẵn 4 trạng thái dao động ký + nhiệt kế 5 tầng, và vòng hào quang xác thực lục bảo (`consoleLockHalo`) phía trên.
-- **Optical Laser Readout Collimator Turret (`optical-laser-readout-turret`)**: Tháp laser đọc trạng thái bên trái phát chùm tia lõi + vỏ cộng hưởng cùng `6` gói photon quang học chạy dọc vào tâm chip Sapphire `15 mK`.
-- **Microwave Control Pulse Rings & Coax RF Packets**: `6` vòng sóng vi sóng xanh/tím hạ dần dọc đèn chùm kết hợp `18` gói xung RF chạy dọc `6` bó cáp đồng trục NbTi xuống tầng `15 mK`.
-- **MWPM Syndrome Correction Arcs & Amber Anomaly Beacons**: Các cung cầu vồng vàng/lục bảo nối các cặp hội chứng bất thường hổ phách ngay trên chip QPU.
-- **He-3 Cryo-Shield Thermal Halo & Emerald Logical Lock Crown**: Màn sương Heli-3 cùng các hạt sương lạnh chuyển động quanh buồng trộn ở pha làm lạnh, nhường chỗ cho vương miện lục bảo khi đạt `0` hội chứng dư.
+- **Articulated Cryogenic Microwave-Coax Readout Probe Arm & Golden RF Waveguide Gimbal (`cryo-microwave-probe-arm`)**: Cánh tay dò đọc vi sóng bằng đồng OFHC mạ vàng 24K & titan xước trượt dọc cột Z ngay cạnh tầng Mixing Chamber `15 mK`, có cổ gimbal dẫn sóng RF 2 trục tự động nhắm và phóng chùm xung vi sóng `5.24 GHz` kèm `5` vòng sóng lan truyền trực tiếp xuống các bộ ổn định X/Z ancilla đang kích hoạt.
+- **Automated QEC Syndrome-Corrector Laser/Flux Stabilizer Ring (`qec-flux-stabilizer-ring`)**: Vòng ray đôi siêu dẫn ôm quanh đĩa `15 mK MXC` với `3` cụm đầu phát xung từ thông (`flux-emitter-pod-0..2`) quay quỹ đạo liên tục, nhắm thẳng và bắn chùm tia sửa lỗi màu xanh lục-lam/vàng (`cyan/gold`) xuống các qubit dính lỗi `Pauli X/Z` màu đỏ để đưa lưới về cân bằng logic.
+- **Traveling Quantum Bus Shuttles (`quantum-bus-shuttles`)**: `6` con thoi cộng hưởng siêu dẫn chuyển động tuần hoàn dọc ray bus lượng tử quanh chu vi đế chip `15 mK` để vận chuyển gói dữ liệu hội chứng.
+- **Illuminated 15 mK Cryo-Pulse Telemetry Console (`cryo-pulse-telemetry-console`)**: Trạm đo vi sóng có 5 đèn LED trạng thái tầng nhiệt, màn hình OLED 512x256 vẽ sẵn 4 trạng thái dao động ký (Dilution Stages, RF Probe Gimbal, QEC Flux Emitter, Logical Lock) và vòng hào quang xác thực lục bảo (`consoleLockHalo`) phía trên.
+- **Cryogenic Photonic Readout Collimator Tower (`optical-laser-readout-turret`)**: Tháp quang học đọc trạng thái bên trái phát chùm tia lõi + vỏ cộng hưởng cùng `6` gói photon quang học chạy dọc vào tâm chip Sapphire `15 mK`.
+- **Microwave Control Pulse Rings, Coax RF Packets, He-3 Cryo Halo & Logical Lock Crown**: `6` vòng sóng vi sóng xanh/tím hạ dần dọc đèn chùm kết hợp `18` gói xung RF chạy dọc `6` bó cáp đồng trục NbTi, màn sương Heli-3 cùng các hạt sương lạnh và vương miện khóa lục bảo khi đạt `0` hội chứng dư.
 
 ---
 

@@ -19,7 +19,11 @@ import {
   type TvtStageMetrics,
 } from '../graphics';
 import type { DecodeLatticeResult } from './qecEngine';
-import { LivingQuantumActors } from './livingQuantumActors';
+import {
+  LivingQuantumActors,
+  type LatticeFaultTarget,
+  type LatticeStabilizerTarget,
+} from './livingQuantumActors';
 import {
   createInitialDirectorState,
   evaluateQuantumChoreography,
@@ -80,7 +84,7 @@ export function getStageCameraPreset(mode: CryoCameraMode, distance: number): Or
   if (mode === 'mxc') {
     return { theta: -0.70, phi: 1.10, radius: 6.75, targetY: 0.85 };
   }
-  // Default 'hero' Cryo-Chip Hero framing: complete 5-stage gold chandelier + sapphire QPU + Cryo Desk & Physicist
+  // Default 'hero' Cryo-Chip Hero framing: complete 5-stage gold chandelier + sapphire QPU + Cryo RF Probe Arm & Flux Ring
   return { theta: 0.54, phi: 1.12, radius: 14.5 * dScale, targetY: 1.94 };
 }
 
@@ -368,6 +372,8 @@ export class CryoChandelierSceneController {
   private activeBeacons: ActiveBeaconMeta[] = [];
   private activeBeads: ActiveBeadMeta[] = [];
   private lastHoveredId: number | null = null;
+  private lastDecodeResult: DecodeLatticeResult | null = null;
+  private lastDecoderActive: boolean | null = null;
 
   // Pointer orbit state (Rule 12 compliant: bare wheel NEVER prevented!)
   private isDragging = false;
@@ -879,9 +885,10 @@ export class CryoChandelierSceneController {
     this.scene.add(this.couplerBusLines);
 
     // -----------------------------------------------------------------------
-    // 11. Wave 18 Living Quantum Laboratory Actors (ZERO PointLights!)
-    //     Chief Quantum Physicist, Illuminated 15mK Cryo-Pulse Console,
-    //     Optical Laser Readout Beams, Microwave Coax Pulses, MWPM Arcs & Lock Halo
+    // 11. Wave 21A Non-Human Cryogenic Quantum Hardware Actors (ZERO PointLights!)
+    //     Articulated Cryo Microwave-Coax Probe Arm & Golden RF Waveguide Gimbal,
+    //     Automated QEC Flux Stabilizer Ring + 3 Emitter Pods, 6 Quantum Bus Shuttles,
+    //     15 mK Cryo-Pulse Telemetry Console & Photonic Collimator Tower
     // -----------------------------------------------------------------------
     this.livingActors = new LivingQuantumActors(this.runtime.registry);
     this.scene.add(this.livingActors.root);
@@ -942,9 +949,16 @@ export class CryoChandelierSceneController {
       mat.uniforms.uThermalLoad.value = state.thermalUtilization;
     }
 
-    // 4. Rebuild InstancedMesh transforms & colors + pre-allocated MWPM arcs (0 mesh creation/disposal!)
-    this.rebuildLatticeInstances(state.decodeResult, state.decoderActive);
-    this.runtime.invalidateShadows();
+    // 4. Rebuild InstancedMesh transforms & colors + pre-allocated MWPM arcs ONLY when lattice/decoder mutated
+    if (
+      this.lastDecodeResult !== state.decodeResult ||
+      this.lastDecoderActive !== state.decoderActive
+    ) {
+      this.lastDecodeResult = state.decodeResult;
+      this.lastDecoderActive = state.decoderActive;
+      this.rebuildLatticeInstances(state.decodeResult, state.decoderActive);
+      this.runtime.invalidateShadows();
+    }
   }
 
   public setCameraPreset(mode: CryoCameraMode, distance?: number): void {
@@ -960,17 +974,38 @@ export class CryoChandelierSceneController {
     this.targetOrbitZ = preset.targetZ ?? 0;
   }
 
+  private applyTourStopTarget(stopIndex: number): void {
+    const spec = getGuidedTourStopSpec(stopIndex);
+    this.directorState = selectDirectorPhase(this.directorState, spec.linkedPhase, {
+      keepAutoCycle: false,
+    });
+    const pose = evaluateGuidedTourCamera(this.tourState, this.currentDistance);
+    this.targetOrbit.theta = pose.theta;
+    this.targetOrbit.phi = pose.phi;
+    this.targetOrbit.radius = pose.radius;
+    this.targetOrbit.targetY = pose.targetY;
+    this.targetOrbitX = pose.targetX;
+    this.targetOrbitZ = pose.targetZ;
+
+    // On paced software WebGL (SwiftShader), snap into the stop framing promptly so tour clicks respond immediately
+    if (this.runtime.renderTier === 'balanced-swiftshader') {
+      this.orbit.theta = pose.theta;
+      this.orbit.phi = pose.phi;
+      this.orbit.radius = pose.radius;
+      this.orbit.targetY = pose.targetY;
+      this.orbitTargetX = pose.targetX;
+      this.orbitTargetZ = pose.targetZ;
+      this.updateCameraFromOrbit();
+      const choreo = evaluateQuantumChoreography(this.directorState, this.simTime);
+      this.livingActors.update(0.05, this.simTime, choreo, this.activeLighting ?? 'cryo-gold');
+    }
+  }
+
   public setGuidedTourActive(active: boolean, startIndex = 0): void {
     if (this.disposed) return;
     if (active) {
       this.tourState = startGuidedTour(this.tourState, startIndex);
-      const pose = evaluateGuidedTourCamera(this.tourState, this.currentDistance);
-      this.targetOrbit.theta = pose.theta;
-      this.targetOrbit.phi = pose.phi;
-      this.targetOrbit.radius = pose.radius;
-      this.targetOrbit.targetY = pose.targetY;
-      this.targetOrbitX = pose.targetX;
-      this.targetOrbitZ = pose.targetZ;
+      this.applyTourStopTarget(this.tourState.stopIndex);
     } else if (this.tourState.active) {
       this.tourState = stopGuidedTour(this.tourState);
     }
@@ -979,13 +1014,7 @@ export class CryoChandelierSceneController {
   public jumpGuidedTourStop(stopIndex: number): void {
     if (this.disposed) return;
     this.tourState = jumpGuidedTourStop(this.tourState, stopIndex);
-    const pose = evaluateGuidedTourCamera(this.tourState, this.currentDistance);
-    this.targetOrbit.theta = pose.theta;
-    this.targetOrbit.phi = pose.phi;
-    this.targetOrbit.radius = pose.radius;
-    this.targetOrbit.targetY = pose.targetY;
-    this.targetOrbitX = pose.targetX;
-    this.targetOrbitZ = pose.targetZ;
+    this.applyTourStopTarget(this.tourState.stopIndex);
   }
 
   public adjustZoom(deltaFactor: number): void {
@@ -1124,6 +1153,7 @@ export class CryoChandelierSceneController {
 
     // 2. Instanced Data Qubits (1 single draw call for up to 121 transmons!)
     this.activeQubitMeta = [];
+    const liveFaultTargets: LatticeFaultTarget[] = [];
     const qCount = Math.min(result.dataQubits.length, MAX_DATA_QUBITS);
     this.activeQubitCount = qCount;
     for (let i = 0; i < qCount; i++) {
@@ -1135,6 +1165,10 @@ export class CryoChandelierSceneController {
       const hasZ = q.hasZError;
       const hasY = hasX && hasZ;
       const hasRec = decoderActive && (q.hasXRecovery || q.hasZRecovery);
+
+      if (hasX || hasZ) {
+        liveFaultTargets.push({ x: wx, z: wz, hasX, hasZ, recovered: hasRec });
+      }
 
       const elevBoost = hasRec || hasX || hasZ ? 1.18 : 1.0;
       posV.set(wx, -0.01, wz);
@@ -1163,11 +1197,19 @@ export class CryoChandelierSceneController {
     // 3. Instanced X/Z Stabilizer Plaquettes + Syndrome Pulse Beacons
     const sCount = Math.min(result.stabilizers.length, MAX_STABILIZERS);
     this.activeBeacons = [];
+    const triggeredStabTargets: LatticeStabilizerTarget[] = [];
+    const fallbackStabTargets: LatticeStabilizerTarget[] = [];
     for (let i = 0; i < sCount; i++) {
       const s = result.stabilizers[i];
       const [wx, , wz] = computeLatticeWorldPos(s.row, s.col, d, 0.0);
       const isFaultActive = s.triggered && !decoderActive;
       const isFaultResolved = s.triggered && decoderActive;
+
+      if (s.triggered) {
+        triggeredStabTargets.push({ x: wx, z: wz, stabType: s.stabType, triggered: true });
+      } else if (!s.isBoundary && fallbackStabTargets.length < 6) {
+        fallbackStabTargets.push({ x: wx, z: wz, stabType: s.stabType, triggered: false });
+      }
 
       const tileFactor = (s.isBoundary ? 0.68 : 0.96) * unitScale;
       posV.set(wx, -0.018, wz);
@@ -1202,6 +1244,10 @@ export class CryoChandelierSceneController {
         this.beaconInstanced.setColorAt(bIdx, col);
       }
     }
+    this.livingActors.syncLatticeTargets(
+      triggeredStabTargets.length > 0 ? triggeredStabTargets : fallbackStabTargets,
+      liveFaultTargets,
+    );
     this.stabilizerInstanced.count = sCount;
     this.stabilizerInstanced.instanceMatrix.needsUpdate = true;
     if (this.stabilizerInstanced.instanceColor) {
